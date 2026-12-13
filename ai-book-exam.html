@@ -138,9 +138,10 @@ $("generate").onclick=async()=>{
   const file=$("book").files[0],rememberedHash=$("rememberedBook").value;let pages=[],filename=file?.name||"";
   if(file){
    const buffer=await file.arrayBuffer(),digest=await crypto.subtle.digest("SHA-256",buffer),fileHash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
-   const cached=await client.functions.invoke("ai-book-exam",{body:{action:"get_book_cache",file_hash:fileHash}});
-   if(!cached.error&&cached.data?.cached&&Array.isArray(cached.data.pages)){pages=cached.data.pages;cacheNote="کتاب له حافظې څخه وکارول شو. ";}
-   else{pages=await readBookPages(file,buffer);await client.functions.invoke("ai-book-exam",{body:{action:"save_book_cache",file_hash:fileHash,filename:file.name,pages}});cacheNote="کتاب ولوستل شو. ";}
+   // Re-read an explicitly uploaded file so the new PDF OCR path replaces any older corrupted cache.
+   pages=await readBookPages(file,buffer);
+   await client.functions.invoke("ai-book-exam",{body:{action:"save_book_cache",file_hash:fileHash,filename:file.name,pages}});
+   cacheNote="کتاب ولوستل شو او د متن کیفیت وکتل شو. ";
   }else if(rememberedHash){
    const cached=await client.functions.invoke("ai-book-exam",{body:{action:"get_book_cache",file_hash:rememberedHash}});
    if(cached.error||!cached.data?.cached||!Array.isArray(cached.data.pages))throw Error(cached.data?.error||"دا کتاب په حافظه کې ونه موندل شو؛ بیا یې فایل پورته کړئ.");
