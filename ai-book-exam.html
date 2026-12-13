@@ -45,9 +45,10 @@ async function ocrPdfPage(page,pageNumber,total,worker){
   return String(result?.data?.text||"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g," ").replace(/\s+/g," ").trim();
  }finally{canvas.width=1;canvas.height=1;}
 }
+let lastSkippedPages=[];
 async function readBookPages(file,buffer){
  if(!file)throw Error("لومړی د کتاب فایل وټاکئ.");
- let pages=[];const name=file.name.toLowerCase();
+ let pages=[];lastSkippedPages=[];const name=file.name.toLowerCase();
  if(name.endsWith(".txt")){
   const raw=new TextDecoder("utf-8").decode(buffer);
   pages=raw.includes("\f")?raw.split("\f"):(raw.match(/[\s\S]{1,3000}/g)||[]);
@@ -59,26 +60,38 @@ async function readBookPages(file,buffer){
   let worker=null,ocrPageNumber=0;
   try{
    for(let i=1;i<=pdf.numPages;i++){
-    const page=await pdf.getPage(i),content=await page.getTextContent();
-    let text=content.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ").trim();
-    if(pdfTextNeedsOcr(text)){
-     if(!worker){
-      if(!window.Tesseract?.createWorker)throw Error("د OCR کتابتون نه دی لوډ شوی؛ انټرنېټ وګورئ او بیا هڅه وکړئ.");
-      worker=await Tesseract.createWorker("ara+eng",1,{logger:m=>{
-       if(m.status==="recognizing text"&&m.progress) $("genmsg").textContent="OCR: پاڼه "+ocrPageNumber+" / "+pdf.numPages+" — "+Math.round(m.progress*100)+"٪";
-      }});
+    try{
+     const page=await pdf.getPage(i),content=await page.getTextContent();
+     let text=content.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ").trim();
+     if(pdfTextNeedsOcr(text)){
+      let recognized="";
+      try{
+       if(!worker){
+        if(!window.Tesseract?.createWorker)throw Error("OCR library unavailable");
+        worker=await Tesseract.createWorker("ara+eng",1,{logger:m=>{
+         if(m.status==="recognizing text"&&m.progress) $("genmsg").textContent="OCR: پاڼه "+ocrPageNumber+" / "+pdf.numPages+" — "+Math.round(m.progress*100)+"٪";
+        }});
+       }
+       ocrPageNumber=i;
+       recognized=await ocrPdfPage(page,i,pdf.numPages,worker);
+      }catch(ocrError){
+       if(text&&!pdfPageHasCorruptText(text)){pages.push(text);continue;}
+       pages.push("");if(text)lastSkippedPages.push(i);
+       $("genmsg").textContent="پاڼه "+i+" ونه لوستل شوه؛ پرېښودل شوه او بله پاڼه لوستل کېږي...";continue;
+      }
+      const minimumUsefulOcrLength=Math.min(80,Math.max(25,text.length*0.08));
+      if(recognized.length>=minimumUsefulOcrLength&&!pdfPageHasCorruptText(recognized))text=recognized;
+      else if(!pdfPageHasCorruptText(text)&&text.length>0)text=text;
+      else if(!text&&!recognized){pages.push("");continue;}
+      else {pages.push("");lastSkippedPages.push(i);$("genmsg").textContent="نا لوستل شوې پاڼه "+i+" پرېښودل شوه؛ بلې پاڼې ته ځي...";continue;}
      }
-     ocrPageNumber=i;
-     const recognized=await ocrPdfPage(page,i,pdf.numPages,worker);
-     const minimumUsefulOcrLength=Math.min(80,Math.max(25,text.length*0.08));
-     if(recognized.length>=minimumUsefulOcrLength&&!pdfPageHasCorruptText(recognized))text=recognized;
-     else if(!pdfPageHasCorruptText(text))text=text; // Keep clean short pages and genuinely blank pages.
-     else if(!text&&!recognized)text="";
-     else throw Error("د PDF په "+i+" پاڼه کې OCR کافي روښانه متن ونه پېژاند. مهرباني وکړئ د کتاب روښانه PDF یا د همدې پاڼې عکس‌لرونکی/لوړ کیفیت فایل پورته کړئ.");
+     if(pdfPageHasCorruptText(text)){pages.push("");lastSkippedPages.push(i);continue;}
+     pages.push(text);
+     $("genmsg").textContent="د کتاب پاڼې لوستل کېږي: "+i+" / "+pdf.numPages;
+    }catch(pageError){
+     pages.push("");lastSkippedPages.push(i);
+     $("genmsg").textContent="پاڼه "+i+" ونه لوستل شوه؛ پرېښودل شوه او بله پاڼه لوستل کېږي...";
     }
-    if(pdfPageHasCorruptText(text))throw Error("د PDF په "+i+" پاڼه کې لا هم خراب متن شته؛ دا کتاب د پوښتنو جوړولو لپاره خوندي نه شو.");
-    pages.push(text);
-    $("genmsg").textContent="د کتاب پاڼې لوستل کېږي: "+i+" / "+pdf.numPages;
    }
   }finally{
    if(worker)await worker.terminate();
@@ -162,6 +175,7 @@ $("generate").onclick=async()=>{
    const buffer=await file.arrayBuffer(),digest=await crypto.subtle.digest("SHA-256",buffer),fileHash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
    // Re-read an explicitly uploaded file so the new PDF OCR path replaces any older corrupted cache.
    pages=await readBookPages(file,buffer);
+   if(lastSkippedPages.length)cacheNote="یادونه: "+lastSkippedPages.length+" پاڼې ونه لوستل شوې او پرېښودل شوې (پاڼې: "+lastSkippedPages.join(", ")+"). له نورو لوستل شوو پاڼو څخه امتحان جوړېږي. ";
    const savedCache=await client.functions.invoke("ai-book-exam",{body:{action:"save_book_cache",file_hash:fileHash,filename:file.name,pages}});
    if(savedCache.error||savedCache.data?.error)throw Error(savedCache.data?.error||await explainError(savedCache.error));
    cacheNote="کتاب ولوستل شو او د متن کیفیت وکتل شو. ";
@@ -196,7 +210,7 @@ $("generate").onclick=async()=>{
   if(!Number.isInteger(durationMinutes)||durationMinutes<1||durationMinutes>300)throw Error("د امتحان موده له ۱ تر ۳۰۰ دقیقو پورې وټاکئ.");
   if(!Number.isInteger(questionIntervalSeconds)||questionIntervalSeconds<0||questionIntervalSeconds>3600)throw Error("د پوښتنې وخت ناسم دی.");
   const scheduledAt=new Date(scheduledLocal);if(Number.isNaN(scheduledAt.getTime())||scheduledAt.getTime()<=Date.now())throw Error("د امتحان د پیل وخت باید راتلونکی وخت وي.");
-  const selectedText=pages.slice(pageStart-1,pageEnd).join("\n");if(selectedText.length<300)throw Error("له ټاکلو پاڼو څخه کافي متن ونه لوستل شو. سکین شوی PDF OCR ته اړتیا لري.");
+  const selectedPages=pages.slice(pageStart-1,pageEnd);const selectedText=selectedPages.filter(p=>String(p||"").trim().length>0).join("\n");if(selectedText.length<300)throw Error("په ټاکلو پاڼو کې له لوستل شوو پاڼو څخه لږ تر لږه ۳۰۰ توري متن اړین دی؛ ټولې پاڼې تشې یا نه لوستل کېدونکې دي.");
   const created=await fastExamCall({action:"start_generation",title,text:selectedText,filename,settings:{hard_percent:hardPercent,page_start:pageStart,page_end:pageEnd,question_types:questionTypes,question_distribution:distribution,question_language:questionLanguage,question_count:questionCount,duration_minutes:durationMinutes,question_interval_seconds:questionIntervalSeconds,scheduled_at:scheduledAt.toISOString()}});
   jobId=created.job.id;pendingGenerationJob=created.job;localStorage.setItem("sarwan_ai_book_job_id",jobId);
  }catch(e){$("genmsg").textContent=e?.message||String(e);}
