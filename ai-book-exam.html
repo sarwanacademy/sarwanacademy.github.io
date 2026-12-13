@@ -72,7 +72,8 @@ async function readBookPages(file,buffer){
      const recognized=await ocrPdfPage(page,i,pdf.numPages,worker);
      const minimumUsefulOcrLength=Math.min(80,Math.max(25,text.length*0.08));
      if(recognized.length>=minimumUsefulOcrLength&&!pdfPageHasCorruptText(recognized))text=recognized;
-     else if(!text&&recognized.length>=25&&!pdfPageHasCorruptText(recognized))text=recognized;
+     else if(!pdfPageHasCorruptText(text))text=text; // Keep clean short pages and genuinely blank pages.
+     else if(!text&&!recognized)text="";
      else throw Error("د PDF په "+i+" پاڼه کې OCR کافي روښانه متن ونه پېژاند. مهرباني وکړئ د کتاب روښانه PDF یا د همدې پاڼې عکس‌لرونکی/لوړ کیفیت فایل پورته کړئ.");
     }
     if(pdfPageHasCorruptText(text))throw Error("د PDF په "+i+" پاڼه کې لا هم خراب متن شته؛ دا کتاب د پوښتنو جوړولو لپاره خوندي نه شو.");
@@ -166,7 +167,7 @@ $("generate").onclick=async()=>{
    pages=cached.data.pages;filename=cached.data.filename||"له حافظې کتاب";
    if(filename.toLowerCase().endsWith(".pdf")){
     const badPages=pages.reduce((n,p)=>n+(pdfPageHasCorruptText(p)?1:0),0);
-    if(badPages>Math.max(1,Math.floor(pages.length*0.03)))throw Error("د «"+filename+"» پخوانۍ حافظه خراب PDF متن لري ("+badPages+" پاڼې). له حافظې یې مه کاروئ؛ اصلي PDF بیا پورته کړئ، څو OCR یې سم ولولي.");
+    if(badPages>0)throw Error("د «"+filename+"» پخوانۍ حافظه خراب PDF متن لري ("+badPages+" پاڼې). له حافظې یې مه کاروئ؛ اصلي PDF بیا پورته کړئ، څو OCR یې سم ولولي.");
    }
    cacheNote="کتاب له حافظې څخه وکارول شو. ";
   }else throw Error("نوی کتاب پورته کړئ یا له حافظې څخه پخوانی کتاب وټاکئ.");
