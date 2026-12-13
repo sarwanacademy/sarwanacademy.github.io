@@ -1,0 +1,30 @@
+{
+  "id": "./",
+  "name": "Sarwan Academy",
+  "short_name": "Sarwan",
+  "description": "Sarwan Academy online exams, student management and certificates",
+  "lang": "ps",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f6fb",
+  "theme_color": "#173d78",
+  "categories": ["education"],
+  "icons": [
+    {
+      "src": "./icons/sarwan-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "AI Book Exam",
+      "short_name": "AI Exam",
+      "url": "./ai-book-exam.html"
+    }
+  ]
+}
