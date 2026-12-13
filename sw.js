@@ -1,4 +1,4 @@
-const CACHE_NAME = "sarwan-academy-shell-v11";
+const CACHE_NAME = "sarwan-academy-shell-v12";
 const APP_SHELL = ["./index.html", "./ai-book-exam.html", "./manifest.webmanifest", "./icons/sarwan-icon.svg"];
 
 self.addEventListener("install", event => {
