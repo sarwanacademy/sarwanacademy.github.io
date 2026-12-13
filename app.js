@@ -1,4 +1,4 @@
-(()=>{const $=id=>document.getElementById(id),cfg=window.SARWAN_CONFIG||{};let db,user,role="student",exams=[],studentsCache=[],editingExamId=null,current=null,answers={},stream=null,interval=null,left=0,questionTimerInterval=null,questionSecondsLeft=0,questionIndex=0,lang="ps",submitting=false,studentLiveRoom=null,liveMonitorTimer=null,liveRooms=new Map(),liveConnecting=new Set(),liveReconnectTimers=new Map(),liveLoading=false,certificatePage=0,certificatePageSize=50,certificateTotal=0;
+(()=>{const $=id=>document.getElementById(id),cfg=window.SARWAN_CONFIG||{};let db,user,role="student",exams=[],studentsCache=[],editingExamId=null,current=null,answers={},stream=null,interval=null,left=0,questionTimerInterval=null,questionSecondsLeft=0,questionIndex=0,lang=(()=>{try{return localStorage.getItem("sarwan_language")||"ps"}catch{return"ps"}})(),submitting=false,studentLiveRoom=null,liveMonitorTimer=null,liveRooms=new Map(),liveConnecting=new Set(),liveReconnectTimers=new Map(),liveLoading=false,certificatePage=0,certificatePageSize=50,certificateTotal=0;
 const tr={ps:{welcome:"ښه راغلاست!",intro:"د آنلاین امتحانونو او زده‌کوونکو د مدیریت مرکز",login:"ننوتل",register:"د زده‌کوونکي ثبت",dashboard:"ډشبورډ",exams:"امتحانونه",create:"نوی امتحان",results:"پایلې",start:"پیل",finish:"امتحان ختمول",logout:"وتل",admin:"مدیر",student:"زده‌کوونکی",available:"شته امتحانونه",none:"اوس مهال امتحان نشته"},fa:{welcome:"خوش آمدید!",intro:"مرکز مدیریت امتحان‌های آنلاین",login:"ورود",register:"ثبت‌نام شاگرد",dashboard:"داشبورد",exams:"امتحان‌ها",create:"امتحان جدید",results:"نتایج",start:"شروع",finish:"پایان امتحان",logout:"خروج",admin:"مدیر",student:"شاگرد",available:"امتحان‌های موجود",none:"فعلاً امتحانی موجود نیست"},en:{welcome:"Welcome!",intro:"Online examination and student management center",login:"Sign in",register:"Student registration",dashboard:"Dashboard",exams:"Exams",create:"New exam",results:"Results",start:"Start",finish:"Finish exam",logout:"Log out",admin:"Admin",student:"Student",available:"Available exams",none:"No exams available"}};
 const t=k=>tr[lang][k]||k;
 const uiText={
@@ -124,6 +124,35 @@ const pageTranslations={
 "Subject":{en:"Subject",fa:"مضمون"},"Duration (minutes)":{en:"Duration (minutes)",fa:"مدت (دقیقه)"},
 "پوښتنه":{en:"Question",fa:"پرسش"},"الف":{en:"A",fa:"الف"},"ب":{en:"B",fa:"ب"},"ج":{en:"C",fa:"ج"},"د":{en:"D",fa:"د"}
 };
+// Combine the shared Pashto-to-English and Pashto-to-Dari dictionaries with page translations.
+Object.keys({...uiText,...uiDari}).forEach(key=>{
+ const current=pageTranslations[key]||{};
+ pageTranslations[key]={en:current.en||uiText[key]||key,fa:current.fa||uiDari[key]||key};
+});
+Object.assign(pageTranslations,{
+ "د حساب اجازه ونه پېژندل شوه. له مدیر سره اړیکه ونیسئ.":{en:"Your account role could not be verified. Please contact the administrator.",fa:"نقش حساب شما تأیید نشد. لطفاً با مدیر تماس بگیرید."},
+ "د رولونو لېست ونه لوستل شو: ":{en:"Could not load the roles list: ",fa:"فهرست نقش‌ها بارگذاری نشد: "},
+ "د شاګردانو نومونه ونه لوستل شول: ":{en:"Could not load student names: ",fa:"نام شاگردان بارگذاری نشد: "},
+ "د سرتیفیکټونو لېست لوستل کېږي...":{en:"Loading certificates...",fa:"فهرست سرتیفیکیت‌ها در حال بارگذاری است..."},
+ "د سرتیفیکټونو لېست ونه لوستل شو: ":{en:"Could not load certificates: ",fa:"فهرست سرتیفیکیت‌ها بارگذاری نشد: "},
+ "ټول سرتیفیکټونه Excel ته ښکته کول":{en:"Export all certificates to Excel",fa:"دانلود همه سرتیفیکیت‌ها به Excel"},
+ "Excel جوړېږي...":{en:"Creating Excel file...",fa:"فایل Excel در حال ایجاد است..."},
+ "تر اوسه هېڅ سرتیفیکټ نه دی صادر شوی.":{en:"No certificates have been issued yet.",fa:"تا هنوز هیچ سرتیفیکیتی صادر نشده است."},
+ "معتبر":{en:"Valid",fa:"معتبر"},"لغوه شوی":{en:"Revoked",fa:"لغو شده"},
+ "د صادرېدو نېټه: ":{en:"Issue date: ",fa:"تاریخ صدور: "},
+ "د پلار نوم: ":{en:"Father's name: ",fa:"نام پدر: "}," | کورس: ":{en:" | Course: ",fa:" | کورس: "},
+ "عامه تصدیق پاڼه":{en:"Public verification page",fa:"صفحه تأیید عمومی"},
+ "سرتیفیکټ وګورئ / چاپ کړئ":{en:"View / Print Certificate",fa:"مشاهده / چاپ سرتیفیکیت"},
+ "مخکینۍ پاڼه":{en:"Previous page",fa:"صفحه قبلی"},"بله پاڼه":{en:"Next page",fa:"صفحه بعدی"},
+ "کمره فعاله ده؛ مدیر کولای شي ژوندۍ ویډیو وویني.":{en:"Camera is active; the administrator can view the live video.",fa:"کمره فعال است؛ مدیر می‌تواند تصویر زنده را ببیند."},
+ "کمره اختیاري ده. امتحان بې له کمرې پیل شوی؛ که غواړئ، د کمرې تڼۍ کېکاږئ.":{en:"Camera is optional. The exam has started without it; enable it if you wish.",fa:"کمره اختیاری است. امتحان بدون کمره آغاز شده؛ در صورت تمایل آن را فعال کنید."},
+ "د کمرې اړیکه کمزورې شوې؛ بېرته نښلېږي...":{en:"Camera connection is weak; reconnecting...",fa:"اتصال کمره ضعیف شده؛ اتصال دوباره برقرار می‌شود..."},
+ "کمره بېرته فعاله شوه؛ مدیر کولای شي ژوندۍ ویډیو وویني.":{en:"Camera is active again; the administrator can view the live video.",fa:"کمره دوباره فعال شد؛ مدیر می‌تواند تصویر زنده را ببیند."},
+ "د کمرې اړیکه پرې شوه. د بیا نښلولو لپاره د کمرې تڼۍ کېکاږئ.":{en:"Camera disconnected. Press the camera button to reconnect.",fa:"اتصال کمره قطع شد. برای اتصال دوباره دکمه کمره را فشار دهید."},
+ "د پوښتنې پاتې وخت: ":{en:"Time left for this question: ",fa:"زمان باقی‌مانده این پرسش: "},
+ "امتحان مو په بریالیتوب وسپاره. پایله او سرتیفیکټونه به یوازې مدیر وګوري.":{en:"Your exam was submitted successfully. Only the administrator can view the result and certificates.",fa:"امتحان شما با موفقیت ارسال شد. فقط مدیر می‌تواند نتیجه و سرتیفیکیت‌ها را ببیند."},
+ "د حساب رول ونه پېژندل شو.":{en:"Your account role could not be identified.",fa:"نقش حساب شما شناسایی نشد."}
+});
 const originalTextNodes=new WeakMap();
 function translatePage(){
  const target=lang==="en"?"en":lang==="fa"?"fa":"ps";
@@ -165,8 +194,8 @@ function translatePublicVerification(){
  if(inp){inp.placeholder=values.ph;inp.setAttribute("aria-label",values.ph);}
  if(btn)btn.textContent=values.btn;
 }
-function translate(){document.body.classList.toggle("en",lang==="en");document.documentElement.dir=lang==="en"?"ltr":"rtl";document.documentElement.lang=lang;translatePage();const m={welcome:"welcome",intro:"intro",login:"login",registerTitle:"register",dashTitle:"dashboard",examsTab:"exams",createTab:"create",resultsTab:"results",available:"available",myResults:"results",finish:"finish",logout:"logout"};Object.entries(m).forEach(([id,k])=>{if($(id))$(id).textContent=t(k)});}
-$("lang").onchange=e=>{lang=e.target.value;translate();};
+function translate(){if($("lang"))$("lang").value=lang;document.body.classList.toggle("en",lang==="en");document.documentElement.dir=lang==="en"?"ltr":"rtl";document.documentElement.lang=lang;translatePage();const m={welcome:"welcome",intro:"intro",login:"login",registerTitle:"register",dashTitle:"dashboard",examsTab:"exams",createTab:"create",resultsTab:"results",available:"available",myResults:"results",finish:"finish",logout:"logout"};Object.entries(m).forEach(([id,k])=>{if($(id))$(id).textContent=t(k)});}
+$("lang").onchange=e=>{lang=e.target.value;try{localStorage.setItem("sarwan_language",lang)}catch{}translate();};
 new MutationObserver(()=>{if(lang!=="ps")translatePage()}).observe(document.body,{subtree:true,childList:true});
 function showTab(tab){["exams","create","import","results","certificates","students","live"].forEach(x=>{if($("pane-"+x))$("pane-"+x).classList.toggle("hidden",x!==tab);const b=document.querySelector('[data-tab="'+x+'"]');if(b)b.classList.toggle("active",x===tab)});}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{showTab(b.dataset.tab);if(b.dataset.tab==="certificates")loadCertificates();});
