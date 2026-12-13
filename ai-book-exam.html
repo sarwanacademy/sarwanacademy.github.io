@@ -11,6 +11,7 @@
 <div class="q"><b>دوهم: څلور ځوابه</b><div class="row"><div style="flex:1"><label>د پوښتنو شمېر</label><input id="mcqCount" type="number" min="0" max="200" value="30"></div><div style="flex:1"><label>د هرې پوښتنې نمرې</label><input id="mcqMarks" type="number" min="1" max="100" value="1"></div></div></div>
 <div class="q"><b>درېیم: تشریحي</b><div class="row"><div style="flex:1"><label>د پوښتنو شمېر</label><input id="essayCount" type="number" min="0" max="200" value="10"></div><div style="flex:1"><label>د هرې پوښتنې نمرې</label><input id="essayMarks" type="number" min="1" max="100" value="5"></div></div></div>
 <small>د هر ډول شمېر او نمرې خپله ټاکئ. که د یوه ډول شمېر صفر وي، هغه ډول نه جوړېږي. پوښتنې به په همدې ترتیب وي.</small><label>۴) د پوښتنو ژبه</label><select id="questionLanguage" style="width:100%;padding:11px"><option value="ps" selected>پښتو</option><option value="fa">دري</option><option value="en">English</option></select><small>پوښتنې به د کتاب د ژبې پر ځای په همدې ټاکل شوې ژبه جوړېږي.</small><label>۵) د ټولو پوښتنو شمېر (په اتومات ډول جمع کېږي)</label><input id="questionCount" type="number" min="1" step="1" value="50" readonly><small>ټول شمېر د صحیح/غلط، څلور ځوابه او تشریحي پوښتنو له شمېر څخه په خپله حسابېږي.</small><label>۶) د امتحان د پیل نېټه او وخت</label><input id="bookExamStart" type="datetime-local"><label>۷) د امتحان موده (دقیقې)</label><select id="bookExamDuration"><option value="30">۳۰ دقیقې</option><option value="60">۱ ساعت</option><option value="90">۱ ساعت او ۳۰ دقیقې</option><option value="120">۲ ساعته</option><option value="180">۳ ساعته</option><option value="300">۵ ساعته</option></select><label>۸) د هرې پوښتنې وخت (ثانیې؛ ۰ = بند)</label><input id="bookQuestionInterval" type="number" min="0" max="3600" value="0"><small>۰ = بند؛ که ۲۰ وټاکئ، هره پوښتنه به ۲۰ ثانیې وروسته بدله شي.</small></div><p class="muted">دا تنظیمات یوازې مدیر ټاکي.</p><button id="generate" class="green">د ټاکلو شرایطو له مخې امتحان جوړ کړه</button><button id="resumeGeneration" class="secondary hidden">د نیمګړي امتحان جوړول ادامه کړه</button><div id="genmsg" class="muted"></div></section>
+<section id="generationReview" class="card hidden"><div class="row"><h3>د پوښتنو وروستۍ کتنه او تایید</h3><span class="pill">د مدیر لپاره</span></div><p>دا پوښتنې لا امتحان ته نه دي ثبت شوې. لومړی Word فایل ښکته کړئ، ټولې پوښتنې او سم ځوابونه وګورئ؛ بیا یې تایید کړئ.</p><div id="reviewSummary" class="result"></div><div id="reviewQuestions"></div><button id="downloadGeneratedWord" class="green">د پوښتنو Word فایل ښکته کړه</button><label class="choice"><input id="reviewApprovedCheck" type="checkbox" style="width:auto"> ما د Word فایل کتلی او پوښتنې تاییدوم.</label><button id="approveGeneratedExam" disabled>تایید او امتحان ته ثبت کړه</button><div id="reviewMsg" class="muted"></div></section>
 <section id="assign" class="card hidden"><h3>امتحان ځانګړي شاګرد ته ټاکل</h3><label>امتحان</label><select id="assignExam"></select><label>شاګرد</label><select id="assignStudent"></select><button id="assignBtn" class="green">شاګرد ته امتحان وټاکه</button><div id="assignMsg" class="muted"></div></section>
 <section id="reports" class="card hidden"><div class="row"><h3>د AI کتاب امتحان راپورونه</h3><button id="refreshReports" class="secondary" style="width:auto">راپورونه تازه کړه</button></div><p class="muted">د هر زده‌کوونکي د امتحان بشپړ راپور په Word فایل کې ښکته کړئ. دا برخه یوازې مدیر ته ښکاري.</p><div id="attemptReports">راپورونه لوستل کېږي...</div></section>
 <section id="student" class="card hidden"><div class="row"><h3>ما ته ټاکل شوي AI امتحانونه</h3><button id="reload" class="secondary" style="width:auto">تازه کول</button></div><label>خپل امتحان انتخاب کړئ</label><select id="studentExam"></select><button id="chooseExam" class="green">ټاکل شوی امتحان پیل کړه</button><div id="examlist"></div></section>
@@ -123,7 +124,7 @@ async function loadGenerationJobs(){
   if(pendingGenerationJob){
    localStorage.setItem("sarwan_ai_book_job_id",pendingGenerationJob.id);
    $("resumeGeneration").classList.remove("hidden");
-   $("resumeGeneration").textContent="د نیمګړي امتحان جوړول ادامه کړه ("+pendingGenerationJob.generated_count+"/"+pendingGenerationJob.requested_count+")";
+   $("resumeGeneration").textContent=Number(pendingGenerationJob.generated_count)>=Number(pendingGenerationJob.requested_count)?"بشپړې شوې پوښتنې وګوره او Word واخله":"د نیمګړي امتحان جوړول ادامه کړه ("+pendingGenerationJob.generated_count+"/"+pendingGenerationJob.requested_count+")";
   }else{
    pendingGenerationJob=null;
    $("resumeGeneration").classList.add("hidden");
@@ -146,14 +147,14 @@ async function runGenerationJob(jobId,cacheNote=""){
     await loadAdminOptions();await loadBookMemoryOptions();await loadGenerationJobs();return;
    }
    if(Number(job.generated_count)>=Number(job.requested_count)){
-    $("genmsg").textContent="ټولې پوښتنې جوړې شوې؛ امتحان خوندي کېږي...";
-    await fastExamCall({action:"finalize_generation",job_id:jobId});continue;
+    $("genmsg").textContent="ټولې پوښتنې جوړې شوې؛ اوس یې Word فایل او کتنه برابریږي...";
+    await loadGenerationReview(jobId);return;
    }
    $("genmsg").textContent=cacheNote+"پوښتنې جوړېږي: "+job.generated_count+" / "+job.requested_count+" بشپړې شوې. که پاڼه بنده شي، وروسته ادامه ورکولی شئ.";
    const batch=await fastExamCall({action:"process_generation_batch",job_id:jobId});
    const count=batch.job?.generated_count??batch.generated_count??job.generated_count;
    $("genmsg").textContent="د پوښتنو جوړول: "+count+" / "+job.requested_count+" بشپړې شوې.";
-   if(batch.done)await fastExamCall({action:"finalize_generation",job_id:jobId});
+   if(batch.done){$("genmsg").textContent="ټولې پوښتنې جوړې شوې؛ اوس یې Word فایل او کتنه برابریږي...";await loadGenerationReview(jobId);return;}
   }
  }catch(e){
   $("genmsg").textContent="د امتحان جوړول ودرېدل: "+(e?.message||String(e))+" — جوړې شوې پوښتنې خوندي دي. د «ادامه» تڼۍ کېکاږئ.";
@@ -162,10 +163,86 @@ async function runGenerationJob(jobId,cacheNote=""){
   $("resumeGeneration").textContent="د امتحان جوړول بیا ادامه کړه";
  }finally{busy=false;$("generate").disabled=false;$("resumeGeneration").disabled=false;}
 }
+async function loadGenerationReview(jobId){
+ const box=$("generationReview"),msg=$("reviewMsg");
+ msg.textContent="پوښتنې لوستل کېږي...";
+ box.classList.remove("hidden");
+ $("reviewQuestions").innerHTML="";
+ $("reviewApprovedCheck").checked=false;
+ $("approveGeneratedExam").disabled=true;
+ window.sarwanGeneratedReview=null;
+ window.sarwanReviewWordDownloaded=false;
+ try{
+  const data=await fastExamCall({action:"get_generation_review",job_id:jobId});
+  const job=data.job;
+  if(!job||!Array.isArray(job.questions)||job.questions.length!==Number(job.requested_count))throw Error("ټولې پوښتنې لا بشپړې نه دي.");
+  window.sarwanGeneratedReview={...job,job_id:jobId};
+  $("reviewSummary").textContent="امتحان: "+job.title+" | ټولې پوښتنې: "+job.questions.length+" | ټولې نمرې: "+job.questions.reduce((n,q)=>n+Number(q.marks||0),0)+" | د پیل وخت: "+(job.settings?.scheduled_at?new Date(job.settings.scheduled_at).toLocaleString():"—");
+  const list=$("reviewQuestions");
+  job.questions.forEach((q,i)=>{
+   const card=document.createElement("div");card.className="q";
+   const title=document.createElement("b");title.textContent=(i+1)+". "+q.text+" ("+q.marks+" نمرې)";card.append(title);
+   const type=document.createElement("p");type.className="muted";type.textContent="ډول: "+({mcq:"څلور ځوابه",true_false:"صحیح او غلط",essay:"تشریحي"}[q.type]||q.type)+" | کچه: "+(q.difficulty==="hard"?"سخته":"آسانه");card.append(type);
+   (q.options||[]).forEach((option,j)=>{const p=document.createElement("p");p.textContent=(q.type==="true_false"?["الف","ب"][j]:["الف","ب","ج","د"][j])+": "+option;card.append(p);});
+   const answer=document.createElement("p");answer.textContent="سم ځواب / نمونه ځواب: "+(q.answer_text||q.model_answer||"—");card.append(answer);
+   const evidence=document.createElement("p");evidence.className="muted";evidence.textContent="د کتاب ثبوت: "+(q.source_evidence||"—");card.append(evidence);
+   list.append(card);
+  });
+  msg.textContent="پوښتنې چمتو دي. Word فایل ښکته کړئ او په دقت یې وګورئ.";
+ }catch(e){msg.textContent="د پوښتنو کتنه ونه شوه: "+(e?.message||String(e));}
+}
+async function downloadGeneratedQuestionsWord(){
+ const review=window.sarwanGeneratedReview,lib=window.docx;
+ if(!review||!lib){$("reviewMsg").textContent="د Word جوړولو لپاره پوښتنې یا کتابتون ونه موندل شو؛ پاڼه تازه کړئ.";return;}
+ try{
+  const {Document,Packer,Paragraph,TextRun,AlignmentType,HeadingLevel}=lib;
+  const para=(text,bold=false,center=false)=>new Paragraph({bidirectional:true,alignment:center?AlignmentType.CENTER:AlignmentType.RIGHT,children:[new TextRun({text:String(text??"—"),bold,rightToLeft:true,font:"Arial",size:22})],spacing:{after:120}});
+  const children=[
+   new Paragraph({text:"SARWAN EDUCATION ACADEMY",heading:HeadingLevel.TITLE,alignment:AlignmentType.CENTER}),
+   new Paragraph({text:"د امتحان پوښتنې — د مدیر د کتنې لپاره",heading:HeadingLevel.HEADING_1,bidirectional:true,alignment:AlignmentType.CENTER}),
+   para("د امتحان نوم: "+review.title,true),
+   para("د پوښتنو شمېر: "+review.questions.length+" | ټولې نمرې: "+review.questions.reduce((n,q)=>n+Number(q.marks||0),0)),
+   para("یادونه: دا د کتنې مسوده ده؛ تر مدیر تایید مخکې امتحان ته نه ده ثبت شوې.",true),
+   new Paragraph({text:" "})
+  ];
+  review.questions.forEach((q,i)=>{
+   children.push(new Paragraph({text:(i+1)+". "+q.text,heading:HeadingLevel.HEADING_2,bidirectional:true,alignment:AlignmentType.RIGHT}));
+   children.push(para("ډول: "+({mcq:"څلور ځوابه",true_false:"صحیح او غلط",essay:"تشریحي"}[q.type]||q.type)+" | کچه: "+(q.difficulty==="hard"?"سخته":"آسانه")+" | نمرې: "+q.marks));
+   (q.options||[]).forEach((option,j)=>children.push(para((q.type==="true_false"?["الف","ب"][j]:["الف","ب","ج","د"][j])+": "+option)));
+   children.push(para("سم ځواب / نمونه ځواب: "+(q.answer_text||q.model_answer||"—"),true));
+   children.push(para("د کتاب ثبوت: "+(q.source_evidence||"—")));
+   if(q.model_answer&&q.type!=="essay")children.push(para("د ځواب وضاحت: "+q.model_answer));
+   children.push(new Paragraph({text:" "}));
+  });
+  const doc=new Document({sections:[{children}]});
+  const blob=await Packer.toBlob(doc),url=URL.createObjectURL(blob),a=document.createElement("a");
+  const safeName=String(review.title||"exam-questions").replace(/[\\/:*?"<>|]+/g,"-").slice(0,70);
+  a.href=url;a.download=safeName+"-questions-review.docx";document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  window.sarwanReviewWordDownloaded=true;
+  $("reviewMsg").textContent="Word فایل جوړ او ښکته شو. فایل وګورئ، بیا د تایید خانه نښه کړئ.";
+  $("approveGeneratedExam").disabled=!$("reviewApprovedCheck").checked;
+ }catch(e){$("reviewMsg").textContent="Word فایل جوړ نه شو: "+(e?.message||String(e));}
+}
+$("downloadGeneratedWord").onclick=downloadGeneratedQuestionsWord;
+$("reviewApprovedCheck").onchange=()=>{$("approveGeneratedExam").disabled=!(window.sarwanReviewWordDownloaded&&$("reviewApprovedCheck").checked);};
+$("approveGeneratedExam").onclick=async()=>{
+ const review=window.sarwanGeneratedReview;
+ if(!review||!window.sarwanReviewWordDownloaded||!$("reviewApprovedCheck").checked)return;
+ const btn=$("approveGeneratedExam");btn.disabled=true;$("reviewMsg").textContent="تایید ثبتېږي او امتحان جوړېږي...";
+ try{
+  const result=await fastExamCall({action:"approve_generation",job_id:review.job_id});
+  $("reviewMsg").textContent="بریالی شو! پوښتنې ستا له تایید وروسته امتحان ته ثبت شوې.";
+  $("generationReview").classList.add("hidden");
+  localStorage.removeItem("sarwan_ai_book_job_id");pendingGenerationJob=null;
+  await loadAdminOptions();await loadGenerationJobs();
+ }catch(e){$("reviewMsg").textContent="تایید ثبت نه شو: "+(e?.message||String(e));btn.disabled=false;}
+};
 $("resumeGeneration").onclick=async()=>{
  const id=localStorage.getItem("sarwan_ai_book_job_id")||pendingGenerationJob?.id;
  if(!id){await loadGenerationJobs();return;}
- await runGenerationJob(id);
+ if(pendingGenerationJob&&Number(pendingGenerationJob.generated_count)>=Number(pendingGenerationJob.requested_count))await loadGenerationReview(id);
+ else await runGenerationJob(id);
 };
 $("generate").onclick=async()=>{
  if(busy)return;
