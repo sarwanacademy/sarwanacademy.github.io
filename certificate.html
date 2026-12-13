@@ -181,46 +181,25 @@ body{margin:0;background:#edf1f7;color:#102b50;font-family:Georgia,"Noto Naskh A
 const $=id=>document.getElementById(id);
 async function makeCertificateQR(url){
  const img=$("qr");
- img.alt="Unique certificate verification QR code";
+ img.alt="";
  img.removeAttribute("src");
- async function loadLibrary(){
-  if(window.QRCode&&typeof window.QRCode.toDataURL==="function")return true;
-  for(const src of [
-   "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js",
-   "https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js"
-  ]){
-   try{
-    await new Promise((resolve,reject)=>{
-     const script=document.createElement("script");script.src=src;
-     script.onload=resolve;script.onerror=reject;document.head.appendChild(script);
-    });
-    if(window.QRCode&&typeof window.QRCode.toDataURL==="function")return true;
-   }catch(e){}
-  }
-  return false;
- }
- if(await loadLibrary()){
-  try{
-   const dataUrl=await window.QRCode.toDataURL(url,{width:600,margin:5,errorCorrectionLevel:"H",color:{dark:"#071d38",light:"#ffffff"}});
-   img.src=dataUrl;
-   if(typeof img.decode==="function")await img.decode();
-   else await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;});
-   if(img.naturalWidth>0)return;
-  }catch(e){img.removeAttribute("src");}
- }
+ img.style.background="#fff";
  const encoded=encodeURIComponent(url);
- for(const src of [
-  "https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=24&format=png&data="+encoded,
-  "https://quickchart.io/qr?text="+encoded+"&size=600&margin=5&ecLevel=H"
- ]){
+ const sources=[
+  "https://quickchart.io/qr?text="+encoded+"&size=600&margin=3&ecLevel=H",
+  "https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=18&format=png&data="+encoded
+ ];
+ for(const src of sources){
   try{
    await new Promise((resolve,reject)=>{
-    img.onload=resolve;img.onerror=reject;img.src=src;
+    img.onload=resolve;
+    img.onerror=reject;
+    img.src=src;
    });
-   if(img.naturalWidth>0)return;
+   if(img.complete&&img.naturalWidth>=100)return;
   }catch(e){img.removeAttribute("src");}
  }
- throw new Error("ځانګړی QR کوډ جوړ نه شو. انټرنېټ فعال کړئ او بیا هڅه وکړئ.");
+ throw new Error("QR کوډ جوړ نه شو. انټرنېټ فعال کړئ او پاڼه بیا خلاصه کړئ.");
 }
 async function loadCertificate(){
  const cfg=window.SARWAN_CONFIG||{};
