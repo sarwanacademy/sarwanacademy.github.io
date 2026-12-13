@@ -60,7 +60,12 @@ async function readBookPages(file,buffer){
    let text=content.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ").trim();
    if(pdfTextNeedsOcr(text)){
     const recognized=await ocrPdfPage(page,i,pdf.numPages);
-    if(recognized.length>text.length*0.35||!text)text=recognized;
+    const minimumUsefulOcrLength=Math.min(80,Math.max(25,text.length*0.08));
+    if(recognized.length>=minimumUsefulOcrLength||!text){
+     text=recognized;
+    }else{
+     throw Error("د PDF په "+i+" پاڼه کې OCR کافي روښانه متن ونه پېژاند. مهرباني وکړئ د کتاب روښانه PDF یا د همدې پاڼې عکس‌لرونکی/لوړ کیفیت فایل پورته کړئ.");
+    }
    }
    pages.push(text);
    $("genmsg").textContent="د کتاب پاڼې لوستل کېږي: "+i+" / "+pdf.numPages;
