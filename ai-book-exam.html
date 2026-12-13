@@ -181,7 +181,7 @@ $("generate").onclick=async()=>{
    pages=await readBookPages(file,buffer,pageStart,pageEnd);
    const savedCache=await client.functions.invoke("ai-book-exam",{body:{action:"save_book_cache",file_hash:fileHash,filename:file.name,pages}});
    if(savedCache.error||savedCache.data?.error)throw Error(savedCache.data?.error||await explainError(savedCache.error));
-   cacheNote="کتاب ولوستل شو او د متن کیفیت وکتل شو. "+(lastSkippedPages.length?"یادونه: "+lastSkippedPages.length+" پاڼې ونه لوستل شوې او پرېښودل شوې (پاڼې: "+lastSkippedPages.join(", ")+"). امتحان له نورو لوستل شوو پاڼو جوړېږي. ":"");
+   cacheNote="کتاب ولوستل شو. امتحان به له لوستل شوو پاڼو جوړ شي. ";
   }else if(rememberedHash){
    const cached=await client.functions.invoke("ai-book-exam",{body:{action:"get_book_cache",file_hash:rememberedHash}});
    if(cached.error||!cached.data?.cached||!Array.isArray(cached.data.pages))throw Error(cached.data?.error||"دا کتاب په حافظه کې ونه موندل شو؛ بیا یې فایل پورته کړئ.");
