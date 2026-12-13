@@ -58,7 +58,11 @@ async function readBookPages(file,buffer,pageStart,pageEnd){
  }else if(name.endsWith(".pdf")){
   const pdf=await pdfjsLib.getDocument({data:buffer.slice(0)}).promise;
   let worker=null,ocrPageNumber=0;
-  const firstPage=Math.max(1,pageStart),lastPage=Math.min(pdf.numPages,pageEnd);
+  if(!Number.isInteger(pageStart)||!Number.isInteger(pageEnd)||pageStart<1||pageEnd<pageStart||pageEnd>pdf.numPages){
+   await pdf.destroy().catch(()=>{});
+   throw Error("د PDF پاڼو حدود ناسم دي. دا فایل "+pdf.numPages+" پاڼې لري؛ یوازې د همدې شمېرې دننه پاڼې وټاکئ.");
+  }
+  const firstPage=pageStart,lastPage=pageEnd;
   pages=Array(pdf.numPages).fill("");
   try{
    for(let i=firstPage;i<=lastPage;i++){
@@ -177,20 +181,20 @@ $("generate").onclick=async()=>{
   if(file&&file.size>50*1024*1024)throw Error("د کتاب فایل له ۵۰ MB څخه لوی دی؛ کوچنۍ یا فشرده شوې نسخه پورته کړئ.");
   if(file){
    const buffer=await file.arrayBuffer(),digest=await crypto.subtle.digest("SHA-256",buffer),fileHash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
-   // Re-read an explicitly uploaded file so the new PDF OCR path replaces any older corrupted cache.
+   // PDF files are intentionally read only for the requested range.
+   // Never store a partial PDF page array as a complete-book cache.
    pages=await readBookPages(file,buffer,pageStart,pageEnd);
-   const savedCache=await client.functions.invoke("ai-book-exam",{body:{action:"save_book_cache",file_hash:fileHash,filename:file.name,pages}});
-   if(savedCache.error||savedCache.data?.error)throw Error(savedCache.data?.error||await explainError(savedCache.error));
-   cacheNote="کتاب ولوستل شو. "+(lastSkippedPages.length?"نا لوستل شوې پاڼې پرېښودل شوې: "+lastSkippedPages.join("، ")+"؛ له نورو پاڼو امتحان جوړېږي. ":"")+"امتحان به له لوستل شوو پاڼو جوړ شي. ";
+   if(!file.name.toLowerCase().endsWith(".pdf")){
+    const savedCache=await client.functions.invoke("ai-book-exam",{body:{action:"save_book_cache",file_hash:fileHash,filename:file.name,pages}});
+    if(savedCache.error||savedCache.data?.error)throw Error(savedCache.data?.error||await explainError(savedCache.error));
+   }
+   cacheNote="کتاب ولوستل شو؛ یوازې ټاکل شوې پاڼې "+pageStart+" تر "+pageEnd+" وکتل شوې. "+(lastSkippedPages.length?"نا لوستل شوې ټاکل شوې پاڼې پرېښودل شوې: "+lastSkippedPages.join("، ")+"؛ ":"")+(file.name.toLowerCase().endsWith(".pdf")?"د PDF نورې پاڼې نه OCR کېږي او PDF د بشپړ کتاب په توګه نه ساتل کېږي. ":"")+"امتحان به یوازې له ټاکل شوو پاڼو جوړ شي.";
   }else if(rememberedHash){
    const cached=await client.functions.invoke("ai-book-exam",{body:{action:"get_book_cache",file_hash:rememberedHash}});
    if(cached.error||!cached.data?.cached||!Array.isArray(cached.data.pages))throw Error(cached.data?.error||"دا کتاب په حافظه کې ونه موندل شو؛ بیا یې فایل پورته کړئ.");
    pages=cached.data.pages;filename=cached.data.filename||"له حافظې کتاب";
    lastSkippedPages=[];
-   if(filename.toLowerCase().endsWith(".pdf")){
-    pages=pages.map((p,i)=>{if(pdfPageHasCorruptText(p)){lastSkippedPages.push(i+1);return "";}return p;});
-   }
-   cacheNote="کتاب له حافظې څخه وکارول شو. "+(lastSkippedPages.length?"خرابې پاڼې پرېښودل شوې: "+lastSkippedPages.join("، ")+"؛ پاتې پاڼې کارول کېږي. ":"");
+   cacheNote="کتاب له حافظې څخه وکارول شو؛ یوازې د پاڼو له ټاکل شوي حدود څخه متن کارول کېږي.";
   }else throw Error("نوی کتاب پورته کړئ یا له حافظې څخه پخوانی کتاب وټاکئ.");
   const hardPercent=Number($("hardPercent").value);
   const distribution={
