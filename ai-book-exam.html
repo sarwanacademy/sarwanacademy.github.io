@@ -85,9 +85,9 @@ async function readBookPages(file,buffer,pageStart,pageEnd){
       if(recognized.length>=minimumUsefulOcrLength&&!pdfPageHasCorruptText(recognized))text=recognized;
       else if(!pdfPageHasCorruptText(text)&&text.length>0)text=text;
       else if(!text&&!recognized){pages[i-1]="";lastSkippedPages.push(i);$("genmsg").textContent="پاڼه "+i+" تشه یا نه لوستل کېدونکې ده؛ پرېښودل شوه.";continue;}
-      else {pages.push("");lastSkippedPages.push(i);$("genmsg").textContent="نا لوستل شوې پاڼه "+i+" پرېښودل شوه؛ بلې پاڼې ته ځي...";continue;}
+      else {pages[i-1]="";lastSkippedPages.push(i);$("genmsg").textContent="نا لوستل شوې پاڼه "+i+" پرېښودل شوه؛ بلې پاڼې ته ځي...";continue;}
      }
-     if(pdfPageHasCorruptText(text)){pages.push("");lastSkippedPages.push(i);continue;}
+     if(pdfPageHasCorruptText(text)){pages[i-1]="";lastSkippedPages.push(i);continue;}
      pages[i-1]=text;
      $("genmsg").textContent="د کتاب پاڼې لوستل کېږي: "+i+" / "+pdf.numPages;
     }catch(pageError){
