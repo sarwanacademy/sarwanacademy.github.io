@@ -11,7 +11,7 @@
 <section id="test" class="card hidden"><div class="row"><h2 id="examtitle"></h2><span id="progress" class="pill"></span></div><div id="questions"></div><button id="submit" class="green">امتحان وسپاره</button></section>
 <section id="result" class="card hidden"><h2>د امتحان پایله</h2><div id="resultbody"></div><button id="back" class="secondary">امتحانونو ته ستنېدل</button></section></main>
 <script>
-const cfg=window.SARWAN_CONFIG||{},client=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";const cfg=window.SARWAN_CONFIG||{},client=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);let session=null,profile=null,role="",activeExam=null,busy=false;
 const say=(t,cls="muted")=>{$("status").className=cls;$("status").textContent=t};
 async function init(){try{const {data}=await client.auth.getSession();session=data.session;if(!session){say("لومړی اصلي سیستم ته ننوځئ، بیا دې پاڼې ته راشئ.","error");return}const {data:r,error}=await client.from("user_roles").select("role").eq("user_id",session.user.id).maybeSingle();if(error||!r){say("د حساب رول ونه پېژندل شو.","error");return}role=r.role;const {data:p}=await client.from("profiles").select("full_name").eq("id",session.user.id).maybeSingle();profile=p;$("who").textContent=p?.full_name||session.user.email;say("حساب فعال دی.");if(role==="admin")$("admin").classList.remove("hidden");if(role==="student")$("student").classList.remove("hidden");if(role==="student")loadExams()}catch(e){say(e.message,"error")}}
