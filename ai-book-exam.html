@@ -22,25 +22,26 @@ const $=id=>document.getElementById(id);
 async function explainError(e){try{if(e?.context){const j=await e.context.clone().json();if(j?.error)return j.error}}catch{}return e?.message||"نامعلومه تېروتنه";}let session=null,profile=null,role="",activeExam=null,busy=false,aiTotalTimer=null,aiQuestionTimer=null,aiAutoSubmit=false;
 const say=(t,cls="muted")=>{$("status").className=cls;$("status").textContent=t};
 async function init(){try{const {data}=await client.auth.getSession();session=data.session;if(!session){say("لومړی اصلي سیستم ته ننوځئ، بیا دې پاڼې ته راشئ.","error");return}const {data:r,error}=await client.from("user_roles").select("role").eq("user_id",session.user.id).maybeSingle();if(error||!r){say("د حساب رول ونه پېژندل شو.","error");return}role=r.role;const {data:p}=await client.from("profiles").select("full_name").eq("id",session.user.id).maybeSingle();profile=p;$("who").textContent=p?.full_name||session.user.email;say("حساب فعال دی.");if(role==="admin"){$("admin").classList.remove("hidden");$("assign").classList.remove("hidden");$("reports").classList.remove("hidden");loadAdminOptions();loadAdminAttempts();loadBookMemoryOptions();loadGenerationJobs()}if(role==="student"){$("student").classList.remove("hidden");loadExams()}}catch(e){say(e.message,"error")}}
-function pdfTextNeedsOcr(text){
+function pdfPageHasCorruptText(text){
  const s=String(text||"");
- if(s.length<120)return true;
  const presentation=(s.match(/[\uFB50-\uFDFF\uFE70-\uFEFF]/g)||[]).length;
  const controls=(s.match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g)||[]).length;
  const letters=(s.match(/[\p{L}]/gu)||[]).length;
- return presentation>Math.max(8,letters*0.012)||controls>3||letters<Math.min(100,s.length*0.22);
+ return controls>3||presentation>Math.max(8,letters*0.012)||(s.length>200&&letters<s.length*0.22);
 }
-async function ocrPdfPage(page,pageNumber,total){
- if(!window.Tesseract?.recognize)throw Error("د PDF متن خراب دی او د OCR کتابتون نه دی لوډ شوی؛ انټرنېټ وګورئ او بیا هڅه وکړئ.");
+function pdfTextNeedsOcr(text){
+ const s=String(text||"");
+ return s.length<120||pdfPageHasCorruptText(s);
+}
+async function ocrPdfPage(page,pageNumber,total,worker){
+ if(!worker?.recognize)throw Error("د PDF متن خراب دی او د OCR کارکوونکی فعال نه شو؛ انټرنېټ وګورئ او بیا هڅه وکړئ.");
  const viewport=page.getViewport({scale:1.7});
  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:false});
  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
  await page.render({canvasContext:ctx,viewport}).promise;
  $("genmsg").textContent="د PDF خراب متن د OCR له لارې لوستل کېږي: "+pageNumber+" / "+total+" پاڼې...";
  try{
-  const result=await Tesseract.recognize(canvas,"ara+eng",{logger:m=>{
-   if(m.status==="recognizing text"&&m.progress) $("genmsg").textContent="OCR: پاڼه "+pageNumber+" / "+total+" — "+Math.round(m.progress*100)+"٪";
-  }});
+  const result=await worker.recognize(canvas);
   return String(result?.data?.text||"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g," ").replace(/\s+/g," ").trim();
  }finally{canvas.width=1;canvas.height=1;}
 }
@@ -55,20 +56,32 @@ async function readBookPages(file,buffer){
   pages=raw.includes("\f")?raw.split("\f"):(raw.match(/[\s\S]{1,3000}/g)||[]);
  }else if(name.endsWith(".pdf")){
   const pdf=await pdfjsLib.getDocument({data:buffer.slice(0)}).promise;
-  for(let i=1;i<=pdf.numPages;i++){
-   const page=await pdf.getPage(i),content=await page.getTextContent();
-   let text=content.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ").trim();
-   if(pdfTextNeedsOcr(text)){
-    const recognized=await ocrPdfPage(page,i,pdf.numPages);
-    const minimumUsefulOcrLength=Math.min(80,Math.max(25,text.length*0.08));
-    if(recognized.length>=minimumUsefulOcrLength||!text){
-     text=recognized;
-    }else{
-     throw Error("د PDF په "+i+" پاڼه کې OCR کافي روښانه متن ونه پېژاند. مهرباني وکړئ د کتاب روښانه PDF یا د همدې پاڼې عکس‌لرونکی/لوړ کیفیت فایل پورته کړئ.");
+  let worker=null,ocrPageNumber=0;
+  try{
+   for(let i=1;i<=pdf.numPages;i++){
+    const page=await pdf.getPage(i),content=await page.getTextContent();
+    let text=content.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ").trim();
+    if(pdfTextNeedsOcr(text)){
+     if(!worker){
+      if(!window.Tesseract?.createWorker)throw Error("د OCR کتابتون نه دی لوډ شوی؛ انټرنېټ وګورئ او بیا هڅه وکړئ.");
+      worker=await Tesseract.createWorker("ara+eng",1,{logger:m=>{
+       if(m.status==="recognizing text"&&m.progress) $("genmsg").textContent="OCR: پاڼه "+ocrPageNumber+" / "+pdf.numPages+" — "+Math.round(m.progress*100)+"٪";
+      }});
+     }
+     ocrPageNumber=i;
+     const recognized=await ocrPdfPage(page,i,pdf.numPages,worker);
+     const minimumUsefulOcrLength=Math.min(80,Math.max(25,text.length*0.08));
+     if(recognized.length>=minimumUsefulOcrLength&&!pdfPageHasCorruptText(recognized))text=recognized;
+     else if(!text&&recognized.length>=25&&!pdfPageHasCorruptText(recognized))text=recognized;
+     else throw Error("د PDF په "+i+" پاڼه کې OCR کافي روښانه متن ونه پېژاند. مهرباني وکړئ د کتاب روښانه PDF یا د همدې پاڼې عکس‌لرونکی/لوړ کیفیت فایل پورته کړئ.");
     }
+    if(pdfPageHasCorruptText(text))throw Error("د PDF په "+i+" پاڼه کې لا هم خراب متن شته؛ دا کتاب د پوښتنو جوړولو لپاره خوندي نه شو.");
+    pages.push(text);
+    $("genmsg").textContent="د کتاب پاڼې لوستل کېږي: "+i+" / "+pdf.numPages;
    }
-   pages.push(text);
-   $("genmsg").textContent="د کتاب پاڼې لوستل کېږي: "+i+" / "+pdf.numPages;
+  }finally{
+   if(worker)await worker.terminate();
+   await pdf.destroy();
   }
  }else throw Error("یوازې PDF، DOCX او TXT فایلونه منل کېږي.");
  return pages.map(x=>String(x).replace(/\s+/g," ").trim());
@@ -150,7 +163,12 @@ $("generate").onclick=async()=>{
   }else if(rememberedHash){
    const cached=await client.functions.invoke("ai-book-exam",{body:{action:"get_book_cache",file_hash:rememberedHash}});
    if(cached.error||!cached.data?.cached||!Array.isArray(cached.data.pages))throw Error(cached.data?.error||"دا کتاب په حافظه کې ونه موندل شو؛ بیا یې فایل پورته کړئ.");
-   pages=cached.data.pages;filename=cached.data.filename||"له حافظې کتاب";cacheNote="کتاب له حافظې څخه وکارول شو. ";
+   pages=cached.data.pages;filename=cached.data.filename||"له حافظې کتاب";
+   if(filename.toLowerCase().endsWith(".pdf")){
+    const badPages=pages.reduce((n,p)=>n+(pdfPageHasCorruptText(p)?1:0),0);
+    if(badPages>Math.max(1,Math.floor(pages.length*0.03)))throw Error("د «"+filename+"» پخوانۍ حافظه خراب PDF متن لري ("+badPages+" پاڼې). له حافظې یې مه کاروئ؛ اصلي PDF بیا پورته کړئ، څو OCR یې سم ولولي.");
+   }
+   cacheNote="کتاب له حافظې څخه وکارول شو. ";
   }else throw Error("نوی کتاب پورته کړئ یا له حافظې څخه پخوانی کتاب وټاکئ.");
   const title=$("title").value.trim(),hardPercent=Number($("hardPercent").value),pageStart=Number($("pageStart").value),pageEnd=Number($("pageEnd").value);
   const distribution={
@@ -180,7 +198,7 @@ $("generate").onclick=async()=>{
  finally{busy=false;$("generate").disabled=false;$("resumeGeneration").disabled=false;}
  if(jobId)await runGenerationJob(jobId,cacheNote);
 };
-async function loadExams(){const {data,error}=await client.functions.invoke("ai-book-exam",{body:{action:"list"}});if(error||data?.error){$("examlist").textContent=data?.error||error.message;return}const box=$("examlist"),sel=$("studentExam");box.innerHTML="";sel.innerHTML="";if(!data.exams?.length){box.textContent="مدیر تر اوسه تاسو ته امتحان نه دی ټاکلی.";const op=document.createElement("option");op.value="";op.textContent="امتحان نشته";sel.append(op);return}for(const ex of data.exams){const op=document.createElement("option");op.value=ex.id;op.textContent=ex.title+(ex.attempt?" — ورکړل شوی":"");sel.append(op);const row=document.createElement("div");row.className="q";const h=document.createElement("b");h.textContent=ex.title;row.append(h);const info=document.createElement("p");info.className="muted";const st=ex.settings||{};info.textContent=ex.attempt?"تاسو دا امتحان ورکړی دی؛ نمرې: "+ex.attempt.percentage+"%":"شمېر: "+(st.question_count||"—")+" | موده: "+(st.duration_minutes||30)+" دقیقې | د پوښتنې وخت: "+(st.question_interval_seconds||0)+" ثانیې | پیل: "+(st.scheduled_at?new Date(st.scheduled_at).toLocaleString():"—")+" | سختې: "+(st.hard_percent??"—")+"٪ | پاڼې: "+(st.page_start||"—")+" تر "+(st.page_end||"—")+" | د سرتیفیکټ شرط: له ۷۵٪ پورته";row.append(info);box.append(row)}}
+async function loadExams(){const {data,error}=await client.functions.invoke("ai-book-exam",{body:{action:"list"}});if(error||data?.error){$("examlist").textContent=data?.error||error.message;return}const box=$("examlist"),sel=$("studentExam");box.innerHTML="";sel.innerHTML="";if(!data.exams?.length){box.textContent="مدیر تر اوسه تاسو ته امتحان نه دی ټاکلی.";const op=document.createElement("option");op.value="";op.textContent="امتحان نشته";sel.append(op);return}for(const ex of data.exams){const op=document.createElement("option");op.value=ex.id;op.textContent=ex.title+(ex.attempt?" — ورکړل شوی":"");sel.append(op);const row=document.createElement("div");row.className="q";const h=document.createElement("b");h.textContent=ex.title;row.append(h);const info=document.createElement("p");info.className="muted";const st=ex.settings||{};info.textContent=ex.attempt?"تاسو دا امتحان مخکې ورکړی دی.":"شمېر: "+(st.question_count||"—")+" | موده: "+(st.duration_minutes||30)+" دقیقې | د پوښتنې وخت: "+(st.question_interval_seconds||0)+" ثانیې | پیل: "+(st.scheduled_at?new Date(st.scheduled_at).toLocaleString():"—")+" | سختې: "+(st.hard_percent??"—")+"٪ | پاڼې: "+(st.page_start||"—")+" تر "+(st.page_end||"—")+" | د سرتیفیکټ شرط: له ۷۵٪ پورته";row.append(info);box.append(row)}}
 async function loadBookMemoryOptions(){const sel=$("rememberedBook");if(!sel)return;const {data,error}=await client.functions.invoke("ai-book-exam",{body:{action:"list_book_cache"}});if(error||data?.error)return;const current=sel.value;sel.innerHTML="";const empty=document.createElement("option");empty.value="";empty.textContent="نوی کتاب پورته کړئ";sel.append(empty);(data.books||[]).forEach(b=>{const o=document.createElement("option");o.value=b.file_hash;o.textContent=(b.source_filename||"بې نومه کتاب")+" — "+b.page_count+" پاڼې";sel.append(o)});if(current)sel.value=current;}
 async function loadAdminAttempts(){const box=$("attemptReports");box.textContent="راپورونه لوستل کېږي...";const {data,error}=await client.functions.invoke("ai-book-exam",{body:{action:"admin_attempts"}});if(error||data?.error){box.textContent=data?.error||await explainError(error);return;}const rows=data.attempts||[];if(!rows.length){box.textContent="تر اوسه چا AI کتابي امتحان نه دی ورکړی.";return;}const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse";const head=document.createElement("tr");["زده‌کوونکی","امتحان","نمرې","سلنه","نېټه","Word راپور"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="padding:9px;border-bottom:2px solid #dbe4ef;text-align:right";head.append(th)});table.append(head);rows.forEach(a=>{const tr=document.createElement("tr");[a.student_name+(a.student_code?" ("+a.student_code+")":""),a.exam_title,String(a.score)+" / "+String(a.total),String(a.percentage)+"٪",new Date(a.created_at).toLocaleString()].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.cssText="padding:9px;border-bottom:1px solid #e5eaf1";tr.append(td)});const td=document.createElement("td"),btn=document.createElement("button");btn.textContent="Word ښکته کړه";btn.className="green";btn.style.cssText="width:auto;margin:4px;padding:7px 10px";btn.onclick=()=>downloadAttemptWord(a.id);td.append(btn);tr.append(td);table.append(tr)});box.innerHTML="";box.append(table);}
 function reportEscape(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -227,8 +245,8 @@ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeO
 async function loadAdminOptions(){const [{data:ex,error:ee},{data:st,error:se}]=await Promise.all([client.functions.invoke("ai-book-exam",{body:{action:"admin_list"}}),client.functions.invoke("ai-book-exam",{body:{action:"list_students"}})]);if(ee||se||ex?.error||st?.error){$("assignMsg").textContent=ee?.message||se?.message||ex?.error||st?.error||"د لېست لوستل ناکام شول.";return}const e=$("assignExam"),s=$("assignStudent");e.innerHTML="";s.innerHTML="";(ex.exams||[]).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.title;e.append(o)});(st.students||[]).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=(x.full_name||"بې نومه")+(x.student_code?" — "+x.student_code:"");s.append(o)});if(!e.options.length||!s.options.length)$("assignMsg").textContent="د امتحانونو یا شاګردانو لېست تش دی."}
 $("assignBtn").onclick=async()=>{const {data,error}=await client.functions.invoke("ai-book-exam",{body:{action:"assign",exam_id:$("assignExam").value,student_id:$("assignStudent").value}});$("assignMsg").textContent=error?await explainError(error):data?.error||(data?.success?"امتحان شاګرد ته وټاکل شو.":"عملیات ناکام شول.")};
 $("chooseExam").onclick=()=>{const id=$("studentExam").value;if(!id)return alert("امتحان انتخاب کړئ.");const selected=[...$("studentExam").options].find(o=>o.value===id);if(selected?.textContent.includes("ورکړل شوی"))return alert("تاسو دا امتحان مخکې ورکړی دی.");startExam(id)};
-async function startExam(id){const {data,error}=await client.functions.invoke("ai-book-exam",{body:{action:"start",exam_id:id}});if(error||data?.error){alert(data?.error||error.message);return}activeExam={...data.exam,started_at:data.started_at,duration_minutes:data.duration_minutes,question_interval_seconds:data.question_interval_seconds,deadline_at:data.deadline_at};$("examtitle").textContent=activeExam.title;$("progress").textContent=activeExam.questions.length+" پوښتنې";const box=$("questions");box.innerHTML="";activeExam.questions.forEach((q,i)=>{const card=document.createElement("div");card.className="q";const title=document.createElement("b");title.textContent=(i+1)+". "+q.text;card.append(title);const meta=document.createElement("div");meta.innerHTML='<span class="pill">'+(q.type==="mcq"?"څلور ځوابه":q.type==="true_false"?"صحیح/غلط":"تشریحي")+'</span><span class="pill">'+(q.difficulty==="easy"?"آسانه":"سخته")+'</span><span class="pill">'+q.marks+" نمرې</span>";card.append(meta);if(q.type==="essay"){const ta=document.createElement("textarea");ta.id="ans_"+i;ta.placeholder="خپل تشریحي ځواب ولیکئ...";card.append(ta)}else q.options.forEach((opt,j)=>{const lab=document.createElement("label");lab.className="choice";const inp=document.createElement("input");inp.type="radio";inp.name="ans_"+i;inp.value=j;const span=document.createElement("span");span.textContent=opt;lab.append(inp,span);card.append(lab)});box.append(card)});startAiQuestionFlow();$("student").classList.add("hidden");$("result").classList.add("hidden");$("test").classList.remove("hidden");window.scrollTo(0,0)}
-$("submit").onclick=async()=>{if(!activeExam||busy)return;if(!aiAutoSubmit&&!confirm("ایا ډاډه یاست چې امتحان وسپارئ؟ بیا ځوابونه نه شئ بدلولی."))return;aiAutoSubmit=false;busy=true;$("submit").disabled=true;const answers={};activeExam.questions.forEach((q,i)=>{if(q.type==="essay")answers[i]=$("ans_"+i).value;else answers[i]=document.querySelector('input[name="ans_'+i+'"]:checked')?.value??""});try{const {data,error}=await client.functions.invoke("ai-book-exam",{body:{action:"submit",exam_id:activeExam.id,answers}});if(error||data?.error)throw Error(data?.error||error.message);if(aiTotalTimer)clearInterval(aiTotalTimer);if(aiQuestionTimer)clearInterval(aiQuestionTimer);aiTotalTimer=aiQuestionTimer=null;$("test").classList.add("hidden");$("result").classList.remove("hidden");let msg='<div class="result"><h3>'+data.percentage+'٪</h3><p>نمرې: '+data.score+' / '+data.total+'</p><b>'+(data.passed?"مبارک! تاسو بریالي شوئ.":"له بده مرغه، د سرتیفیکټ لپاره له ۷۵٪ څخه زیاتې نمرې اړینې دي.")+'</b></div>';if(data.certificate_no)msg+='<p>د سرتیفیکټ ثبت شمېره: <b>'+data.certificate_no+'</b></p><a target="_blank" rel="noopener" href="certificate.html?number='+encodeURIComponent(data.certificate_no)+'">سرتیفیکټ وګورئ او چاپ یې کړئ</a>';if(data.certificate_error)msg+='<p class="error">'+data.certificate_error+'</p>';const body=$("resultbody");body.innerHTML=msg; if(data.feedback?.length){const list=document.createElement("div");data.feedback.forEach(f=>{const p=document.createElement("p");p.textContent="پوښتنه "+(f.question)+": "+f.earned+"/"+f.total+(f.feedback?" — "+f.feedback:"");list.append(p)});body.append(list)}}catch(e){alert(e.message)}finally{busy=false;$("submit").disabled=false}};
+async function startExam(id){const {data,error}=await client.functions.invoke("ai-book-exam",{body:{action:"start",exam_id:id}});if(error||data?.error){alert(data?.error||error.message);return}activeExam={...data.exam,started_at:data.started_at,duration_minutes:data.duration_minutes,question_interval_seconds:data.question_interval_seconds,deadline_at:data.deadline_at};$("examtitle").textContent=activeExam.title;$("progress").textContent=activeExam.questions.length+" پوښتنې";const box=$("questions");box.innerHTML="";activeExam.questions.forEach((q,i)=>{const card=document.createElement("div");card.className="q";const title=document.createElement("b");title.textContent=(i+1)+". "+q.text;card.append(title);const meta=document.createElement("div");meta.innerHTML='<span class="pill">'+(q.type==="mcq"?"څلور ځوابه":q.type==="true_false"?"صحیح/غلط":"تشریحي")+'</span><span class="pill">'+(q.difficulty==="easy"?"آسانه":"سخته")+'</span>';card.append(meta);if(q.type==="essay"){const ta=document.createElement("textarea");ta.id="ans_"+i;ta.placeholder="خپل تشریحي ځواب ولیکئ...";card.append(ta)}else q.options.forEach((opt,j)=>{const lab=document.createElement("label");lab.className="choice";const inp=document.createElement("input");inp.type="radio";inp.name="ans_"+i;inp.value=j;const span=document.createElement("span");span.textContent=opt;lab.append(inp,span);card.append(lab)});box.append(card)});startAiQuestionFlow();$("student").classList.add("hidden");$("result").classList.add("hidden");$("test").classList.remove("hidden");window.scrollTo(0,0)}
+$("submit").onclick=async()=>{if(!activeExam||busy)return;if(!aiAutoSubmit&&!confirm("ایا ډاډه یاست چې امتحان وسپارئ؟ بیا ځوابونه نه شئ بدلولی."))return;aiAutoSubmit=false;busy=true;$("submit").disabled=true;const answers={};activeExam.questions.forEach((q,i)=>{if(q.type==="essay")answers[i]=$("ans_"+i).value;else answers[i]=document.querySelector('input[name="ans_'+i+'"]:checked')?.value??""});try{const {data,error}=await client.functions.invoke("ai-book-exam",{body:{action:"submit",exam_id:activeExam.id,answers}});if(error||data?.error)throw Error(data?.error||error.message);if(aiTotalTimer)clearInterval(aiTotalTimer);if(aiQuestionTimer)clearInterval(aiQuestionTimer);aiTotalTimer=aiQuestionTimer=null;$("test").classList.add("hidden");$("result").classList.remove("hidden");let msg='<div class="result"><h3>ستاسو امتحان ثبت شو.</h3><p>د نمرو او پایلو جزئیات یوازې مدیر لیدلی شي.</p></div>';if(data.certificate_no)msg+='<p>د سرتیفیکټ ثبت شمېره: <b>'+data.certificate_no+'</b></p><a target="_blank" rel="noopener" href="certificate.html?number='+encodeURIComponent(data.certificate_no)+'">سرتیفیکټ وګورئ او چاپ یې کړئ</a>';if(data.certificate_error)msg+='<p class="error">'+data.certificate_error+'</p>';const body=$("resultbody");body.innerHTML=msg;}catch(e){alert(e.message)}finally{busy=false;$("submit").disabled=false}};
 function startAiQuestionFlow(){if(aiTotalTimer)clearInterval(aiTotalTimer);if(aiQuestionTimer)clearInterval(aiQuestionTimer);const cards=[...$("questions").children],limit=Number(activeExam.duration_minutes)||30,deadline=new Date(activeExam.started_at).getTime()+limit*60000;const tickTotal=()=>{const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));$("aiClock").textContent="د امتحان پاتې وخت: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(left<=0){clearInterval(aiTotalTimer);aiAutoSubmit=true;$("submit").click();}};tickTotal();aiTotalTimer=setInterval(tickTotal,1000);const seconds=Number(activeExam.question_interval_seconds)||0;if(!seconds){cards.forEach(c=>c.classList.remove("hidden"));$("aiQuestionClock").textContent="";return;}let index=0;cards.forEach((c,i)=>c.classList.toggle("hidden",i!==0));let left=seconds;const tickQuestion=()=>{$("aiQuestionClock").textContent="د پوښتنې پاتې وخت: "+left+" ثانیې";};tickQuestion();aiQuestionTimer=setInterval(()=>{left--;tickQuestion();if(left<=0){cards[index]?.classList.add("hidden");index++;if(index>=cards.length){clearInterval(aiQuestionTimer);aiQuestionTimer=null;aiAutoSubmit=true;$("submit").click();return;}cards[index].classList.remove("hidden");left=seconds;tickQuestion();}},1000);}
 $("refreshReports").onclick=loadAdminAttempts;$("reload").onclick=loadExams;$("back").onclick=()=>{$("result").classList.add("hidden");$("student").classList.remove("hidden");activeExam=null;loadExams()};$("logout").onclick=async()=>{await client.auth.signOut();location.href="index.html"};init();
 </script><script id="sarwan-pwa-register">if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(e=>console.warn("PWA service worker:",e)));}</script></body></html>
