@@ -239,7 +239,6 @@ body{margin:0;background:#edf1f7;color:#102b50;font-family:Georgia,"Noto Naskh A
 <div class="father">Son of: <b id="fatherName">—</b></div>
 <div class="passed">has successfully passed the examination of</div>
 <div class="course" id="courseName">—</div>
-<div class="score">with an outstanding score of <span id="scoreValue">—</span> <span id="percent">—</span></div>
 <div class="message">We are proud of your hard work and excellent performance.<br>Keep striving for greater success!</div>
 </div>
 <div class="qrpanel"><div class="qrlabel">SCAN TO VERIFY</div><img id="qr" alt="Certificate verification QR code" width="150" height="150"><a id="verifyAddress" class="verify-address" href="#" target="_blank" rel="noopener">Verify online</a><div class="reg"><small>Online Registration No.</small><span id="registration">—</span></div></div>
@@ -287,7 +286,7 @@ async function loadCertificate(){
   if(!response.ok||!data.found)throw new Error(data.message||data.error||"دا سرتیفیکټ ونه موندل شو.");
   const c=data.certificate;
   $("studentName").textContent=c.student_name;$("fatherName").textContent=c.father_name||"—";
-  $("courseName").textContent=c.course_name;$("scoreValue").textContent=c.score+" / "+c.total;$("percent").textContent="("+Number(c.percentage).toFixed(2)+"%)";$("issueDate").textContent=new Date(c.issued_at).toLocaleDateString("en-GB");
+  $("courseName").textContent=c.course_name;$("issueDate").textContent=new Date(c.issued_at).toLocaleDateString("en-GB");
   $("registration").textContent=c.registration_no;
   const verifyUrl=location.origin+"/verify.html?number="+encodeURIComponent(c.registration_no);
   $("verifyLink").href=verifyUrl;
