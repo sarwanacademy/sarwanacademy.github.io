@@ -166,6 +166,17 @@ body{margin:0;background:#edf1f7;color:#102b50;font-family:Georgia,"Noto Naskh A
  #certificate .lower>.datebox{grid-column:3!important;grid-row:1!important;transform:none!important;justify-self:center!important;align-self:center!important;width:90%!important}
  #certificate .foot{display:flex!important;grid-row:7!important;position:relative!important;align-items:center!important;justify-content:center!important}
 }
+
+/* Final visual pass: uploaded academy artwork + larger manager signature */
+#certificate:after{content:""!important;position:absolute!important;inset:0!important;display:block!important;background-image:url("/assets/sarwan-academy-background.jpg")!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;opacity:.16!important;z-index:0!important;pointer-events:none!important}
+#certificate .inner{position:relative!important;z-index:1!important}
+#certificate .lower>.signature{position:absolute!important;left:23%!important;bottom:0.5mm!important;top:auto!important;width:40%!important;height:auto!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-end!important;margin:0!important;padding:0!important;z-index:4!important;text-align:center!important}
+#certificate .lower>.signature img{display:block!important;width:44mm!important;height:18mm!important;max-width:none!important;object-fit:contain!important;margin:0 auto!important;background:transparent!important}
+#certificate .lower>.signature .sigline{width:80%!important;margin:0 auto 1mm!important}
+#certificate .lower>.signature .manager{font-size:13pt!important;line-height:1.1!important;margin:0!important}
+#certificate .lower>.signature .role{font-size:9pt!important;line-height:1!important;margin:1mm 0 0!important}
+@media(max-width:800px){#certificate:after{opacity:.16!important}#certificate .lower>.signature img{width:44mm!important;height:18mm!important}}
+@media print{#certificate:after{opacity:.16!important}#certificate .lower>.signature{left:23%!important;bottom:0.5mm!important;width:40%!important}#certificate .lower>.signature img{width:44mm!important;height:18mm!important}}
 </style>
 </head>
 <body>
