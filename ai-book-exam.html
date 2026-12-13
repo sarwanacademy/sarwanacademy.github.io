@@ -25,9 +25,9 @@ async function init(){try{const {data}=await client.auth.getSession();session=da
 function pdfTextNeedsOcr(text){
  const s=String(text||"");
  if(s.length<120)return true;
- const presentation=(s.match(/[\\uFB50-\\uFDFF\\uFE70-\\uFEFF]/g)||[]).length;
- const controls=(s.match(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F]/g)||[]).length;
- const letters=(s.match(/[\\p{L}]/gu)||[]).length;
+ const presentation=(s.match(/[\uFB50-\uFDFF\uFE70-\uFEFF]/g)||[]).length;
+ const controls=(s.match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g)||[]).length;
+ const letters=(s.match(/[\p{L}]/gu)||[]).length;
  return presentation>Math.max(8,letters*0.012)||controls>3||letters<Math.min(100,s.length*0.22);
 }
 async function ocrPdfPage(page,pageNumber,total){
@@ -41,7 +41,7 @@ async function ocrPdfPage(page,pageNumber,total){
   const result=await Tesseract.recognize(canvas,"ara+eng",{logger:m=>{
    if(m.status==="recognizing text"&&m.progress) $("genmsg").textContent="OCR: پاڼه "+pageNumber+" / "+total+" — "+Math.round(m.progress*100)+"٪";
   }});
-  return String(result?.data?.text||"").replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F]/g," ").replace(/\\s+/g," ").trim();
+  return String(result?.data?.text||"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g," ").replace(/\s+/g," ").trim();
  }finally{canvas.width=1;canvas.height=1;}
 }
 async function readBookPages(file,buffer){
@@ -49,15 +49,15 @@ async function readBookPages(file,buffer){
  let pages=[];const name=file.name.toLowerCase();
  if(name.endsWith(".txt")){
   const raw=new TextDecoder("utf-8").decode(buffer);
-  pages=raw.includes("\\f")?raw.split("\\f"):(raw.match(/[\\s\\S]{1,3000}/g)||[]);
+  pages=raw.includes("\f")?raw.split("\f"):(raw.match(/[\s\S]{1,3000}/g)||[]);
  }else if(name.endsWith(".docx")){
   const b=await mammoth.extractRawText({arrayBuffer:buffer});const raw=b.value;
-  pages=raw.includes("\\f")?raw.split("\\f"):(raw.match(/[\\s\\S]{1,3000}/g)||[]);
+  pages=raw.includes("\f")?raw.split("\f"):(raw.match(/[\s\S]{1,3000}/g)||[]);
  }else if(name.endsWith(".pdf")){
   const pdf=await pdfjsLib.getDocument({data:buffer.slice(0)}).promise;
   for(let i=1;i<=pdf.numPages;i++){
    const page=await pdf.getPage(i),content=await page.getTextContent();
-   let text=content.items.map(x=>x.str||"").join(" ").replace(/\\s+/g," ").trim();
+   let text=content.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ").trim();
    if(pdfTextNeedsOcr(text)){
     const recognized=await ocrPdfPage(page,i,pdf.numPages);
     if(recognized.length>text.length*0.35||!text)text=recognized;
@@ -66,7 +66,7 @@ async function readBookPages(file,buffer){
    $("genmsg").textContent="د کتاب پاڼې لوستل کېږي: "+i+" / "+pdf.numPages;
   }
  }else throw Error("یوازې PDF، DOCX او TXT فایلونه منل کېږي.");
- return pages.map(x=>String(x).replace(/\\s+/g," ").trim());
+ return pages.map(x=>String(x).replace(/\s+/g," ").trim());
 }
 let pendingGenerationJob=null;
 function updateQuestionTotal(){const total=["trueFalseCount","mcqCount","essayCount"].reduce((n,id)=>n+Math.max(0,Number($(id)?.value)||0),0);$("questionCount").value=total;}
