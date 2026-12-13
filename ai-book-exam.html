@@ -23,6 +23,13 @@ const $=id=>document.getElementById(id);
 async function explainError(e){try{if(e?.context){const j=await e.context.clone().json();if(j?.error)return j.error}}catch{}return e?.message||"نامعلومه تېروتنه";}let session=null,profile=null,role="",activeExam=null,busy=false,aiTotalTimer=null,aiQuestionTimer=null,aiAutoSubmit=false;
 const say=(t,cls="muted")=>{$("status").className=cls;$("status").textContent=t};
 async function init(){try{const {data}=await client.auth.getSession();session=data.session;if(!session){say("لومړی اصلي سیستم ته ننوځئ، بیا دې پاڼې ته راشئ.","error");return}const {data:r,error}=await client.from("user_roles").select("role").eq("user_id",session.user.id).maybeSingle();if(error||!r){say("د حساب رول ونه پېژندل شو.","error");return}role=r.role;const {data:p}=await client.from("profiles").select("full_name").eq("id",session.user.id).maybeSingle();profile=p;$("who").textContent=p?.full_name||session.user.email;say("حساب فعال دی.");if(role==="admin"){$("admin").classList.remove("hidden");$("assign").classList.remove("hidden");$("reports").classList.remove("hidden");loadAdminOptions();loadAdminAttempts();loadBookMemoryOptions();loadGenerationJobs()}if(role==="student"){$("student").classList.remove("hidden");loadExams()}}catch(e){say(e.message,"error")}}
+function withPageTimeout(promise,ms,label){
+ let timer;
+ return Promise.race([
+  Promise.resolve(promise),
+  new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" — وخت پای ته ورسېد")),ms);})
+ ]).finally(()=>clearTimeout(timer));
+}
 function pdfPageHasCorruptText(text){
  const s=String(text||"");
  const presentation=(s.match(/[\uFB50-\uFDFF\uFE70-\uFEFF]/g)||[]).length;
@@ -57,7 +64,7 @@ async function readBookPages(file,buffer,pageStart,pageEnd){
   const b=await mammoth.extractRawText({arrayBuffer:buffer});const raw=b.value;
   pages=raw.includes("\f")?raw.split("\f"):(raw.match(/[\s\S]{1,3000}/g)||[]);
  }else if(name.endsWith(".pdf")){
-  const pdf=await pdfjsLib.getDocument({data:buffer.slice(0)}).promise;
+  const pdf=await withPageTimeout(pdfjsLib.getDocument({data:buffer.slice(0)}).promise,90000,"PDF نه پرانیستل کېږي");
   let worker=null,ocrPageNumber=0;
   if(!Number.isInteger(pageStart)||!Number.isInteger(pageEnd)||pageStart<1||pageEnd<pageStart||pageEnd>pdf.numPages){
    await pdf.destroy().catch(()=>{});
@@ -68,7 +75,7 @@ async function readBookPages(file,buffer,pageStart,pageEnd){
   try{
    for(let i=firstPage;i<=lastPage;i++){
     try{
-     const page=await pdf.getPage(i),content=await page.getTextContent();
+     let page=null;try{page=await withPageTimeout(pdf.getPage(i),30000,"د پاڼې پرانیستل");const content=await withPageTimeout(page.getTextContent(),30000,"د پاڼې متن لوستل");
      let text=content.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ").trim();
      if(pdfTextNeedsOcr(text)){
       let recognized="";
@@ -80,9 +87,9 @@ async function readBookPages(file,buffer,pageStart,pageEnd){
         }});
        }
        ocrPageNumber=i;
-       recognized=await ocrPdfPage(page,i,pdf.numPages,worker);
+       recognized=await withPageTimeout(ocrPdfPage(page,i,pdf.numPages,worker),45000,"د OCR لوستل");
       }catch(ocrError){
-       if(text&&!pdfPageHasCorruptText(text)){pages[i-1]=text;continue;}
+       if(String(ocrError?.message||"").includes("وخت پای ته ورسېد")&&worker){try{await worker.terminate();}catch{}worker=null;}if(text&&!pdfPageHasCorruptText(text)){pages[i-1]=text;continue;}
        pages[i-1]="";lastSkippedPages.push(i);
        $("genmsg").textContent="پاڼه "+i+" ونه لوستل شوه؛ پرېښودل شوه او بله پاڼه لوستل کېږي...";continue;
       }
@@ -96,9 +103,10 @@ async function readBookPages(file,buffer,pageStart,pageEnd){
      pages[i-1]=text;
      $("genmsg").textContent="د کتاب پاڼې لوستل کېږي: "+i+" / "+pdf.numPages;
     }catch(pageError){
-     pages[i-1]="";lastSkippedPages.push(i);
-     $("genmsg").textContent="پاڼه "+i+" ونه لوستل شوه؛ پرېښودل شوه او بله پاڼه لوستل کېږي...";
-    }
+     pages[i-1]="";if(!lastSkippedPages.includes(i))lastSkippedPages.push(i);
+     $("genmsg").textContent="پاڼه "+i+" ونه لوستل شوه ("+(pageError?.message||"تېروتنه")+ ")؛ پرېښودل شوه، بله پاڼه لوستل کېږي...";
+    }finally{try{page?.cleanup?.();}catch{}}
+
    }
   }finally{
    if(worker){try{await worker.terminate();}catch{}}
