@@ -36,8 +36,6 @@ a{color:#1d4ed8}footer{text-align:center;color:#64748b;padding:22px;font-size:13
 <div class="field"><span>د شاګرد نوم</span><strong id="r-name"></strong></div>
 <div class="field"><span>د پلار نوم</span><strong id="r-father"></strong></div>
 <div class="field"><span>کورس / مضمون</span><strong id="r-course"></strong></div>
-<div class="field"><span>نمرې</span><strong id="r-score"></strong></div>
-<div class="field"><span>سلنه</span><strong id="r-percent"></strong></div>
 <div class="field"><span>د صادرېدو نېټه</span><strong id="r-date"></strong></div>
 <p class="muted" style="text-align:center">دا معلومات د Sarwan Education Academy له رسمي ثبت څخه ترلاسه شول.</p>
 <div id="qr"></div><p class="muted" style="text-align:center">د دې تصدیق پاڼې QR Code</p>
@@ -63,7 +61,7 @@ async function verify(number){
     const c=data.certificate;
     $("r-number").textContent=c.registration_no;$("r-name").textContent=c.student_name;
     $("r-father").textContent=c.father_name||"نه دی ثبت شوی";$("r-course").textContent=c.course_name;
-    $("r-score").textContent=c.score+" / "+c.total;$("r-percent").textContent=Number(c.percentage).toFixed(2)+"%";
+    
     $("r-date").textContent=new Date(c.issued_at).toLocaleDateString("ps-AF");
     $("result").style.display="block";
     const url=location.origin+location.pathname+"?number="+encodeURIComponent(c.registration_no);
