@@ -76,13 +76,13 @@ async function readBookPages(file,buffer){
        recognized=await ocrPdfPage(page,i,pdf.numPages,worker);
       }catch(ocrError){
        if(text&&!pdfPageHasCorruptText(text)){pages.push(text);continue;}
-       pages.push("");if(text)lastSkippedPages.push(i);
+       pages.push("");lastSkippedPages.push(i);
        $("genmsg").textContent="پاڼه "+i+" ونه لوستل شوه؛ پرېښودل شوه او بله پاڼه لوستل کېږي...";continue;
       }
       const minimumUsefulOcrLength=Math.min(80,Math.max(25,text.length*0.08));
       if(recognized.length>=minimumUsefulOcrLength&&!pdfPageHasCorruptText(recognized))text=recognized;
       else if(!pdfPageHasCorruptText(text)&&text.length>0)text=text;
-      else if(!text&&!recognized){pages.push("");continue;}
+      else if(!text&&!recognized){pages.push("");lastSkippedPages.push(i);$("genmsg").textContent="پاڼه "+i+" تشه یا نه لوستل کېدونکې ده؛ پرېښودل شوه.";continue;}
       else {pages.push("");lastSkippedPages.push(i);$("genmsg").textContent="نا لوستل شوې پاڼه "+i+" پرېښودل شوه؛ بلې پاڼې ته ځي...";continue;}
      }
      if(pdfPageHasCorruptText(text)){pages.push("");lastSkippedPages.push(i);continue;}
@@ -175,10 +175,9 @@ $("generate").onclick=async()=>{
    const buffer=await file.arrayBuffer(),digest=await crypto.subtle.digest("SHA-256",buffer),fileHash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
    // Re-read an explicitly uploaded file so the new PDF OCR path replaces any older corrupted cache.
    pages=await readBookPages(file,buffer);
-   if(lastSkippedPages.length)cacheNote="یادونه: "+lastSkippedPages.length+" پاڼې ونه لوستل شوې او پرېښودل شوې (پاڼې: "+lastSkippedPages.join(", ")+"). له نورو لوستل شوو پاڼو څخه امتحان جوړېږي. ";
    const savedCache=await client.functions.invoke("ai-book-exam",{body:{action:"save_book_cache",file_hash:fileHash,filename:file.name,pages}});
    if(savedCache.error||savedCache.data?.error)throw Error(savedCache.data?.error||await explainError(savedCache.error));
-   cacheNote="کتاب ولوستل شو او د متن کیفیت وکتل شو. ";
+   cacheNote="کتاب ولوستل شو او د متن کیفیت وکتل شو. "+(lastSkippedPages.length?"یادونه: "+lastSkippedPages.length+" پاڼې ونه لوستل شوې او پرېښودل شوې (پاڼې: "+lastSkippedPages.join(", ")+"). امتحان له نورو لوستل شوو پاڼو جوړېږي. ":"");
   }else if(rememberedHash){
    const cached=await client.functions.invoke("ai-book-exam",{body:{action:"get_book_cache",file_hash:rememberedHash}});
    if(cached.error||!cached.data?.cached||!Array.isArray(cached.data.pages))throw Error(cached.data?.error||"دا کتاب په حافظه کې ونه موندل شو؛ بیا یې فایل پورته کړئ.");
