@@ -277,6 +277,12 @@ async function makeCertificateQR(url){
 async function loadCertificate(){
  const cfg=window.SARWAN_CONFIG||{};
  if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY)throw new Error("د تصدیق خدمت تنظیمات ونه موندل شول.");
+ if(!window.supabase?.createClient)throw new Error("د مدیر د ننوتلو کتابتون پورته نه شو؛ انټرنېټ وګورئ.");
+ const client=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ const {data:{session},error:sessionError}=await client.auth.getSession();
+ if(sessionError||!session)throw new Error("د سرتیفیکټ د لیدلو لپاره د مدیر حساب ته ننوځئ.");
+ const {data:roleRow,error:roleError}=await client.from("user_roles").select("role").eq("user_id",session.user.id).maybeSingle();
+ if(roleError||roleRow?.role!=="admin")throw new Error("سرتیفیکټونه یوازې مدیر لیدلی شي.");
  const number=new URLSearchParams(location.search).get("number")||"";
  if(!number){$("loading").style.display="none";$("error").style.display="block";$("error").textContent="د سرتیفیکټ د ثبت شمېره نشته.";return;}
  if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY){$("loading").style.display="none";$("error").style.display="block";$("error").textContent="د تصدیق خدمت تنظیمات ونه موندل شول.";return;}
