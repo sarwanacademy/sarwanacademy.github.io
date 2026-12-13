@@ -232,3 +232,16 @@ async function loadCertificate(){
 loadCertificate().catch(e=>{$("loading").style.display="none";$("error").style.display="block";$("error").textContent=e.message||"سرتیفیکټ ونه موندل شو.";});
 </script>
 </body></html>
+
+/* Final correction: keep the manager signature in the footer zone, away from the award text. */
+@media print{
+ #certificate .inner{grid-template-rows:6% 9% 7% 8% 38% 27% 5%!important}
+ #certificate .lower{grid-row:6!important;grid-template-columns:25% 35% 30% 10%!important;align-items:end!important;padding-bottom:1mm!important}
+ #certificate .lower>.signature{grid-column:2!important;grid-row:1!important;position:relative!important;top:9mm!important;align-self:end!important;justify-self:center!important;margin:0!important;padding:0!important;z-index:2!important}
+ #certificate .lower>.signature img{width:32mm!important;height:13mm!important;object-fit:contain!important;margin:0 auto!important}
+ #certificate .lower>.signature .sigline{margin:0 auto 1mm!important}
+ #certificate .lower>.signature .manager{font-size:12pt!important}
+ #certificate .lower>.signature .role{font-size:8pt!important}
+ #certificate .lower>.datebox{grid-column:3!important;grid-row:1!important}
+ #certificate .lower>.seal{grid-column:1!important;grid-row:1!important}
+}
