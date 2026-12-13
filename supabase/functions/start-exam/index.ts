@@ -39,7 +39,7 @@ Deno.serve(async (req: Request) => {
   if (!assignment) return json({ error: "دا امتحان ستاسې لپاره نه دی ټاکل شوی." }, 403);
 
   const { data: exam, error: examError } = await admin.from("exams")
-    .select("id,duration_minutes,scheduled_at").eq("id", examId).maybeSingle();
+    .select("id,duration_minutes,scheduled_at,question_interval_seconds").eq("id", examId).maybeSingle();
   if (examError) return json({ error: "د امتحان معلومات ونه لوستل شول: " + examError.message }, 500);
   if (!exam) return json({ error: "امتحان ونه موندل شو." }, 404);
   if (exam.scheduled_at && Date.now() < new Date(exam.scheduled_at).getTime()) return json({ error: "د امتحان ټاکلی وخت لا نه دی رسېدلی." }, 403);
@@ -72,5 +72,5 @@ Deno.serve(async (req: Request) => {
   }
   const remainingMs = new Date(startedAt).getTime() + (Number(exam.duration_minutes) || 30) * 60000 - Date.now();
   if (remainingMs <= 0) return json({ error: "د امتحان وخت پای ته رسېدلی دی." }, 409);
-  return json({ success: true, started_at: startedAt, duration_minutes: exam.duration_minutes || 30, questions, resumed: !!previous, room_name: roomName });
+  return json({ success: true, started_at: startedAt, duration_minutes: exam.duration_minutes || 30, question_interval_seconds: Number(exam.question_interval_seconds)||0, questions, resumed: !!previous, room_name: roomName });
 });
