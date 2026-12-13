@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#102b59"/><stop offset="1" stop-color="#2457a7"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe58a"/><stop offset="1" stop-color="#c18a24"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<circle cx="256" cy="224" r="166" fill="none" stroke="url(#gold)" stroke-width="10" opacity=".85"/>
+<path d="M256 152 110 215l146 63 146-63-146-63Z" fill="url(#gold)" stroke="#fff1b8" stroke-width="8" stroke-linejoin="round"/>
+<path d="M143 246v89c65 36 128 36 113 0 15 36 78 36 113 0v-89l-113 57-113-57Z" fill="#fff" stroke="url(#gold)" stroke-width="9" stroke-linejoin="round"/>
+<path d="M256 282v92" stroke="#d6a43c" stroke-width="9" stroke-linecap="round"/>
+<path d="M404 224v92" stroke="url(#gold)" stroke-width="10" stroke-linecap="round"/><circle cx="404" cy="326" r="15" fill="url(#gold)"/>
+<text x="256" y="430" text-anchor="middle" font-family="Arial,sans-serif" font-size="46" font-weight="800" fill="#fff">SARWAN</text>
+</svg>
