@@ -74,17 +74,16 @@ async function readBookPages(file,buffer,pageStart,pageEnd){
   pages=Array(pdf.numPages).fill("");
   try{
    for(let i=firstPage;i<=lastPage;i++){
-    try{
-     let page=null;try{page=await withPageTimeout(pdf.getPage(i),30000,"د پاڼې پرانیستل");const content=await withPageTimeout(page.getTextContent(),30000,"د پاڼې متن لوستل");
+    let page=null;try{page=await withPageTimeout(pdf.getPage(i),30000,"د پاڼې پرانیستل");const content=await withPageTimeout(page.getTextContent(),30000,"د پاڼې متن لوستل");
      let text=content.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ").trim();
      if(pdfTextNeedsOcr(text)){
       let recognized="";
       try{
        if(!worker){
         if(!window.Tesseract?.createWorker)throw Error("OCR library unavailable");
-        worker=await Tesseract.createWorker("ara+eng",1,{logger:m=>{
+        worker=await withPageTimeout(Tesseract.createWorker("ara+eng",1,{logger:m=>{
          if(m.status==="recognizing text"&&m.progress) $("genmsg").textContent="OCR: پاڼه "+ocrPageNumber+" / "+pdf.numPages+" — "+Math.round(m.progress*100)+"٪";
-        }});
+        }}),60000,"د OCR چمتو کول");
        }
        ocrPageNumber=i;
        recognized=await withPageTimeout(ocrPdfPage(page,i,pdf.numPages,worker),45000,"د OCR لوستل");
