@@ -1,0 +1,14 @@
+{
+  "appId": "com.sarwanacademy.app",
+  "appName": "Sarwan Academy",
+  "webDir": "www",
+  "server": {
+    "url": "https://sarwanacademy.github.io",
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}
