@@ -1,4 +1,4 @@
-(()=>{const $=id=>document.getElementById(id),cfg=window.SARWAN_CONFIG||{};let db,user,role="student",exams=[],studentsCache=[],editingExamId=null,current=null,answers={},stream=null,interval=null,left=0,lang="ps",submitting=false,studentLiveRoom=null,liveMonitorTimer=null,liveRooms=new Map(),liveConnecting=new Set(),liveReconnectTimers=new Map(),liveLoading=false;
+(()=>{const $=id=>document.getElementById(id),cfg=window.SARWAN_CONFIG||{};let db,user,role="student",exams=[],studentsCache=[],editingExamId=null,current=null,answers={},stream=null,interval=null,left=0,lang="ps",submitting=false,studentLiveRoom=null,liveMonitorTimer=null,liveRooms=new Map(),liveConnecting=new Set(),liveReconnectTimers=new Map(),liveLoading=false,certificatePage=0,certificatePageSize=50,certificateTotal=0;
 const tr={ps:{welcome:"ښه راغلاست!",intro:"د آنلاین امتحانونو او زده‌کوونکو د مدیریت مرکز",login:"ننوتل",register:"د زده‌کوونکي ثبت",dashboard:"ډشبورډ",exams:"امتحانونه",create:"نوی امتحان",results:"پایلې",start:"پیل",finish:"امتحان ختمول",logout:"وتل",admin:"مدیر",student:"زده‌کوونکی",available:"شته امتحانونه",none:"اوس مهال امتحان نشته"},fa:{welcome:"خوش آمدید!",intro:"مرکز مدیریت امتحان‌های آنلاین",login:"ورود",register:"ثبت‌نام شاگرد",dashboard:"داشبورد",exams:"امتحان‌ها",create:"امتحان جدید",results:"نتایج",start:"شروع",finish:"پایان امتحان",logout:"خروج",admin:"مدیر",student:"شاگرد",available:"امتحان‌های موجود",none:"فعلاً امتحانی موجود نیست"},en:{welcome:"Welcome!",intro:"Online examination and student management center",login:"Sign in",register:"Student registration",dashboard:"Dashboard",exams:"Exams",create:"New exam",results:"Results",start:"Start",finish:"Finish exam",logout:"Log out",admin:"Admin",student:"Student",available:"Available exams",none:"No exams available"}};
 const t=k=>tr[lang][k]||k;
 const uiText={
@@ -428,11 +428,37 @@ async function loadCertificates(){
  if(role!=="admin"||!db)return;
  const box=$("certificateList");if(!box)return;
  box.textContent="د سرتیفیکټونو لېست لوستل کېږي...";
- const {data,error}=await db.from("certificates").select("id,registration_no,student_name,father_name,course_name,score,total,percentage,issued_at,revoked").order("issued_at",{ascending:false});
+ const fields="id,registration_no,student_name,father_name,course_name,score,total,percentage,issued_at,revoked";
+ const from=certificatePage*certificatePageSize,to=from+certificatePageSize-1;
+ const {data,error,count}=await db.from("certificates").select(fields,{count:"exact"}).order("issued_at",{ascending:false}).range(from,to);
  if(error){box.textContent="د سرتیفیکټونو لېست ونه لوستل شو: "+error.message;return;}
+ certificateTotal=count||0;
  box.innerHTML="";
- if(!data?.length){box.textContent="تر اوسه هېڅ سرتیفیکټ نه دی صادر شوی.";return;}
- data.forEach(c=>{
+ const toolbar=document.createElement("div");toolbar.className="row";toolbar.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0";
+ const exportBtn=document.createElement("button");exportBtn.className="green";exportBtn.textContent="ټول سرتیفیکټونه Excel ته ښکته کول";
+ exportBtn.onclick=async()=>{
+  if(!window.XLSX)return say("د Excel کتابتون پورته نه شو؛ انټرنېټ وګورئ.");
+  exportBtn.disabled=true;exportBtn.textContent="Excel جوړېږي...";
+  try{
+   const all=[];const batch=1000;
+   for(let offset=0;offset<certificateTotal;offset+=batch){
+    const {data:part,error:partError}=await db.from("certificates").select("registration_no,student_name,father_name,course_name").order("issued_at",{ascending:false}).range(offset,Math.min(offset+batch-1,certificateTotal-1));
+    if(partError)throw partError;
+    all.push(...(part||[]));
+   }
+   const rows=all.map((c,i)=>({"شمېره":i+1,"د زده‌کوونکي نوم":c.student_name||"","د پلار نوم":c.father_name||"","د کورس نوم":c.course_name||"","د سرتیفیکټ ثبت نمبر":c.registration_no||""}));
+   const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{"شمېره":"","د زده‌کوونکي نوم":"","د پلار نوم":"","د کورس نوم":"","د سرتیفیکټ ثبت نمبر":""}]);
+   ws["!cols"]=[{wch:10},{wch:28},{wch:25},{wch:28},{wch:34}];
+   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"سرتیفیکټونه");
+   XLSX.writeFile(wb,"Sarwan-Certificate-Register.xlsx");
+  }catch(e){say("Excel فایل جوړ نه شو: "+(e.message||e));}
+  finally{exportBtn.disabled=false;exportBtn.textContent="ټول سرتیفیکټونه Excel ته ښکته کول";}
+ };
+ toolbar.append(exportBtn);
+ const info=document.createElement("span");info.className="muted";info.textContent="ټول سرتیفیکټونه: "+certificateTotal+" | پاڼه: "+(certificateTotal?certificatePage+1:0)+" / "+Math.max(1,Math.ceil(certificateTotal/certificatePageSize));toolbar.append(info);
+ box.append(toolbar);
+ if(!data?.length){const empty=document.createElement("p");empty.textContent="تر اوسه هېڅ سرتیفیکټ نه دی صادر شوی.";box.append(empty);}
+ (data||[]).forEach(c=>{
   const card=document.createElement("article");card.className="item";
   const title=document.createElement("h3");title.textContent=c.student_name||"بې نومه شاګرد";card.append(title);
   const details=document.createElement("div");details.className="muted";
@@ -446,6 +472,10 @@ async function loadCertificates(){
   const verify=document.createElement("a");verify.href="verify.html?number="+encodeURIComponent(c.registration_no);verify.target="_blank";verify.rel="noopener";verify.textContent="عامه تصدیق پاڼه";verify.style.cssText="display:inline-block;padding:10px 14px;border-radius:10px;background:linear-gradient(110deg,#059669,#0d9488);color:white;text-decoration:none;font-weight:bold;margin:6px";actions.append(verify);
   card.append(actions);box.append(card);
  });
+ const pager=document.createElement("div");pager.className="row";pager.style.cssText="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:16px 0";
+ const prev=document.createElement("button");prev.className="green";prev.textContent="مخکینۍ پاڼه";prev.disabled=certificatePage===0;prev.onclick=()=>{certificatePage=Math.max(0,certificatePage-1);loadCertificates();};
+ const next=document.createElement("button");next.className="green";next.textContent="بله پاڼه";next.disabled=(certificatePage+1)*certificatePageSize>=certificateTotal;next.onclick=()=>{certificatePage++;loadCertificates();};
+ pager.append(prev,next);box.append(pager);
 }
 $("refreshCertificates").onclick=loadCertificates;
 
