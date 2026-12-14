@@ -174,8 +174,7 @@ async function load(){
  const status=c.revoked?"REVOKED":expired?"EXPIRED":"VALID";
  $("status").textContent=status;$("status").className="status "+(c.revoked||expired?"revoked":"valid");
  if(c.score!==null&&c.total!==null&&d.showScore!==false){$("score").textContent="Score: "+c.score+" / "+c.total+(c.percentage!==null?" ("+Number(c.percentage).toFixed(2)+"%)":"");$("score").hidden=false;}
- setImage("orgLogo",org.logo_url);
- setImage("signature",org.signature_url);
+ await Promise.all([setImage("orgLogo",org.logo_url),setImage("signature",org.signature_url)]);
  const seal=$("seal");
  if(org.stamp_url){const im=document.createElement("img");im.alt="Official stamp";im.onload=()=>{seal.replaceChildren(im);};im.onerror=()=>{seal.textContent="OFFICIAL SEAL";};im.src=org.stamp_url;await new Promise(resolve=>{im.onload=resolve;im.onerror=resolve;setTimeout(resolve,2500);});}
  $("registration").textContent="Registration No: "+(c.registration_no||"—");
