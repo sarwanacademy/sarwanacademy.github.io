@@ -127,6 +127,7 @@ async function makeQr(url){
  }catch(e){$("qr").style.display="none";$("qrLabel").textContent="QR unavailable. Use the verification link.";return false;}
 }
 function readStoredAccessToken(){
+ try{const prefix="sarwan_org_certificate_session:";if(typeof window.name==="string"&&window.name.startsWith(prefix)){const payload=JSON.parse(window.name.slice(prefix.length));window.name="";if(typeof payload.access_token==="string"&&payload.access_token.split(".").length===3)return payload.access_token;}}catch{window.name="";}
  for(let i=0;i<sessionStorage.length;i++){
   const key=sessionStorage.key(i);if(!key)continue;
   const raw=sessionStorage.getItem(key);if(!raw)continue;
