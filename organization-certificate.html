@@ -63,9 +63,15 @@ async function load(){
  const {data:c,error}=await client.from("organization_certificates").select("*").eq("public_token",token).maybeSingle();
  if(error||!c)throw new Error("Organization certificate not found.");
  const org=c.organization_snapshot||{},tpl=c.template_snapshot||{},d=tpl.design||{};
- const primary=/^#[0-9a-f]{6}$/i.test(d.primaryColor||"")?d.primaryColor:"#123b65";
- const accent=/^#[0-9a-f]{6}$/i.test(d.accentColor||"")?d.accentColor:"#d4af37";
+ const color=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(value||"")?value:fallback;
+ const primary=color(d.primaryColor,"#123b65"),accent=color(d.accentColor,"#d4af37");
  $("sheet").style.setProperty("--primary",primary);$("sheet").style.setProperty("--accent",accent);
+ $("sheet").style.backgroundColor=color(d.backgroundColor,"#ffffff");
+ $("sheet").style.color=color(d.textColor,"#172033");
+ $("sheet").style.borderColor=color(d.borderColor,accent);
+ $("sheet").style.borderStyle=["solid","double","dashed","dotted","groove","ridge"].includes(d.borderStyle)?d.borderStyle:"double";
+ if(typeof d.fontFamily==="string"&&d.fontFamily.length<80)$("sheet").style.fontFamily=d.fontFamily;
+ $("certTitle").style.color=color(d.titleColor,primary);
  $("orgName").textContent=org.name||"Organization";
  $("orgTitle").textContent=org.manager_title||"Official Certificate";
  $("certTitle").textContent=tpl.name||"Certificate of Achievement";
