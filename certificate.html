@@ -244,7 +244,7 @@ body{margin:0;background:#edf1f7;color:#102b50;font-family:Georgia,"Noto Naskh A
 <div class="qrpanel"><div class="qrlabel">SCAN TO VERIFY</div><img id="qr" alt="Certificate verification QR code" width="150" height="150"><a id="verifyAddress" class="verify-address" href="#" target="_blank" rel="noopener">Verify online</a><div class="reg"><small>Online Registration No.</small><span id="registration">—</span></div></div>
 </div>
 <div class="lower">
-<div class="datebox">Issue Date:<b id="issueDate">—</b></div>
+<div class="datebox">Issue Date:<b id="issueDate">—</b><span style="display:block;margin-top:5px;font-size:15px">Expiry Date:</span><b id="expiryDate" style="font-size:20px">Permanent</b><span id="expiryStatus" style="display:block;margin-top:4px;font-size:13px"></span></div>
 <div class="seal">SARWAN EDUCATION<br>ACADEMY<br>✦ OFFICIAL SEAL ✦</div>
 <div class="signature"><img alt="Matiullah Sarwan signature" src="/assets/sarwan-manager-signature.svg"><div class="sigline"></div><div class="manager">Matiullah Sarwan</div><div class="role">Manager</div>
 </div>
@@ -293,6 +293,9 @@ async function loadCertificate(){
   const c=data.certificate;
   $("studentName").textContent=c.student_name;$("fatherName").textContent=c.father_name||"—";
   $("courseName").textContent=c.course_name;$("issueDate").textContent=new Date(c.issued_at).toLocaleDateString("en-GB");
+  $("expiryDate").textContent=c.expires_at?new Date(c.expires_at+"T00:00:00").toLocaleDateString("en-GB"):"Permanent";
+  $("expiryStatus").textContent=c.status==="expired"?"EXPIRED":c.status==="revoked"?"REVOKED":c.expires_at?"VALID":"NO EXPIRY";
+  $("expiryStatus").style.color=c.status==="valid"?"#15803d":"#b91c1c";
   $("registration").textContent=c.registration_no;
   const verifyUrl=location.origin+"/verify.html?number="+encodeURIComponent(c.registration_no);
   $("verifyLink").href=verifyUrl;
