@@ -35,47 +35,32 @@ body[data-layout="portrait"] .topline{grid-template-columns:100px minmax(0,1fr)}
 body[data-layout="portrait"] .logo{width:95px;height:90px}
 body[data-layout="portrait"] .bottom{grid-template-columns:1fr;gap:20px;margin-top:28px}
 @media(max-width:700px){.sheet{padding:25px 18px;min-height:0}.topline{grid-template-columns:1fr;justify-items:center}.org h1{font-size:22px}.ribbon{font-size:26px}.student{font-size:28px;width:100%}.bottom{grid-template-columns:1fr;gap:20px;margin-top:24px}.logo{width:95px;height:85px}.qrrow{flex-direction:column}}
+@page{size:A4 landscape;margin:0}
 @media print{
- html,body{width:210mm!important;height:250mm!important;min-height:250mm!important;max-height:250mm!important;background:#fff!important;margin:0!important;padding:0!important;overflow:hidden!important}
+ html,body{width:297mm!important;height:210mm!important;min-height:210mm!important;max-height:210mm!important;margin:0!important;padding:0!important;background:#fff!important;overflow:hidden!important}
  .toolbar,#loading,#error{display:none!important}
- .sheet{display:block!important;box-sizing:border-box!important;width:190mm!important;max-width:190mm!important;height:250mm!important;min-height:250mm!important;margin:0 auto!important;padding:6mm!important;border:7px double var(--accent)!important;box-shadow:none!important;break-inside:avoid!important;page-break-inside:avoid!important;overflow:hidden!important}
- .sheet:before{inset:3mm!important}
- .topline{grid-template-columns:30mm minmax(0,1fr)!important;gap:6mm!important;padding-bottom:5mm!important}
- .logo{width:28mm!important;height:25mm!important}
- .org h1{font-size:22pt!important}
- .org p{font-size:11pt!important}
- .ribbon{font-size:25pt!important;margin:7mm auto 4mm!important}
- .subtitle{font-size:13pt!important}
- .student{font-size:27pt!important;margin:5mm auto 3mm!important;width:82%!important}
- .info{font-size:13pt!important;line-height:1.65!important;margin:4mm auto!important;max-width:230mm!important}
- .course{font-size:17pt!important;padding:1mm 7mm!important}
- .score{font-size:12pt!important;margin:2mm!important}
- .bottom{grid-template-columns:1fr 1fr 1fr!important;gap:8mm!important;margin-top:8mm!important}
- .seal{min-height:25mm!important}
- .seal img{max-width:32mm!important;max-height:27mm!important}
- .sign img{width:42mm!important;height:20mm!important}
- .date{font-size:11pt!important;line-height:1.6!important}
- .qrrow{gap:6mm!important;margin-top:5mm!important;padding-top:3mm!important}
- .qrrow img{width:25mm!important;height:25mm!important}
- .reg{font-size:10pt!important}
- .foot{font-size:9pt!important;margin-top:3mm!important}
- body[data-layout="portrait"] .sheet{width:190mm!important;height:250mm!important;min-height:250mm!important;max-width:190mm!important;padding:6mm!important;margin:0 auto!important}
- body[data-layout="portrait"] .topline{grid-template-columns:28mm minmax(0,1fr)!important;gap:4mm!important;padding-bottom:7mm!important}
- body[data-layout="portrait"] .logo{width:26mm!important;height:25mm!important}
- body[data-layout="portrait"] .org h1{font-size:20pt!important}
- body[data-layout="portrait"] .ribbon{font-size:21pt!important;margin:5mm auto 3mm!important}
- body[data-layout="portrait"] .subtitle{font-size:13pt!important}
- body[data-layout="portrait"] .student{font-size:23pt!important;width:90%!important;margin:4mm auto 2mm!important}
- body[data-layout="portrait"] .info{font-size:11pt!important;line-height:1.45!important;max-width:175mm!important;margin:3mm auto!important}
- body[data-layout="portrait"] .course{font-size:16pt!important}
- body[data-layout="portrait"] .bottom{grid-template-columns:1fr 1fr 1fr!important;gap:3mm!important;margin-top:5mm!important;align-items:center!important}
- body[data-layout="portrait"] .seal{min-height:20mm!important}
- body[data-layout="portrait"] .seal img{max-width:30mm!important;max-height:28mm!important}
- body[data-layout="portrait"] .sign img{width:34mm!important;height:18mm!important}
- body[data-layout="portrait"] .date{font-size:10pt!important}
- body[data-layout="portrait"] .qrrow{margin-top:4mm!important;gap:4mm!important;padding-top:2mm!important}
- body[data-layout="portrait"] .qrrow img{width:20mm!important;height:20mm!important}
- body[data-layout="portrait"] .foot{font-size:7pt!important;margin-top:2mm!important}
+ .sheet{display:block!important;position:relative!important;box-sizing:border-box!important;width:277mm!important;max-width:277mm!important;height:190mm!important;min-height:190mm!important;max-height:190mm!important;margin:10mm auto!important;padding:7mm!important;border:5px double var(--accent)!important;box-shadow:none!important;overflow:hidden!important;break-inside:avoid!important;page-break-inside:avoid!important}
+ .sheet:before{inset:2mm!important}
+ .topline{grid-template-columns:34mm minmax(0,1fr)!important;gap:7mm!important;padding-bottom:4mm!important}
+ .logo{width:31mm!important;height:25mm!important}
+ .org h1{font-size:22pt!important;margin:0 0 2mm!important}
+ .org p{font-size:10pt!important}
+ .ribbon{font-size:24pt!important;margin:5mm auto 2mm!important}
+ .subtitle{font-size:11pt!important}
+ .student{font-size:25pt!important;margin:3mm auto 2mm!important;width:82%!important;padding:2mm!important}
+ .info{font-size:11pt!important;line-height:1.4!important;margin:2mm auto!important;max-width:245mm!important}
+ .course{font-size:14pt!important;padding:1mm 5mm!important}
+ .score{font-size:10pt!important;margin:1mm!important}
+ #message{font-size:10pt!important;line-height:1.25!important;margin:2mm auto!important}
+ .bottom{grid-template-columns:1fr 1fr 1fr!important;gap:7mm!important;margin-top:3mm!important;align-items:center!important}
+ .seal{min-height:20mm!important}
+ .seal img{max-width:27mm!important;max-height:21mm!important}
+ .sign img{width:36mm!important;height:16mm!important;object-fit:contain!important}
+ .date{font-size:9pt!important;line-height:1.4!important}
+ .qrrow{display:flex!important;flex-direction:row!important;gap:5mm!important;margin-top:2mm!important;padding-top:2mm!important}
+ .qrrow img{width:19mm!important;height:19mm!important}
+ .reg{font-size:8pt!important}
+ .foot{font-size:7pt!important;margin-top:1mm!important}
  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
 }
 </style>
@@ -127,6 +112,7 @@ async function makeQr(url){
  }catch(e){$("qr").style.display="none";$("qrLabel").textContent="QR unavailable. Use the verification link.";return false;}
 }
 function readStoredAccessToken(){
+ try{const handed=sessionStorage.getItem("sarwan_org_print_access_token");if(handed&&handed.split(".").length===3){sessionStorage.removeItem("sarwan_org_print_access_token");return handed;}}catch{}
  try{const params=new URLSearchParams(location.hash.slice(1));const handed=params.get("admin_token");if(handed&&handed.split(".").length===3){history.replaceState(null,"",location.pathname+location.search);return handed;}}catch{}
  for(let i=0;i<sessionStorage.length;i++){
   const key=sessionStorage.key(i);if(!key)continue;
@@ -164,7 +150,7 @@ async function load(){
  const c=records[0];
  if(!c)throw new Error("Organization certificate not found.");
  const org=c.organization_snapshot||{},tpl=c.template_snapshot||{},d=tpl.design||{};
- const layout="portrait"; // Force organization certificates to full-page A4 portrait.
+ const layout="landscape"; // Organization certificates print on one A4 landscape page.
  document.body.dataset.layout=layout;
  document.body.dataset.template=["classic","modern","elegant","custom"].includes(tpl.type)?tpl.type:"classic";
  const pageStyle=document.createElement("style");pageStyle.textContent="@page{size:A4 portrait;margin:0}";document.head.append(pageStyle);
