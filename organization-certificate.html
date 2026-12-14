@@ -40,8 +40,27 @@ body[data-layout="portrait"] .bottom{grid-template-columns:1fr;gap:20px;margin-t
 @media print{
  body{background:#fff!important}
  .toolbar,#loading,#error{display:none!important}
- .sheet{display:block!important;width:297mm;height:210mm;min-height:210mm;margin:0;padding:12mm;border:7px double var(--accent);box-shadow:none;break-inside:avoid;overflow:hidden}
- .sheet:before{inset:3mm}
+ .sheet{display:block!important;box-sizing:border-box!important;width:297mm!important;max-width:none!important;height:210mm!important;min-height:210mm!important;margin:0!important;padding:10mm!important;border:7px double var(--accent)!important;box-shadow:none!important;break-inside:avoid!important;page-break-inside:avoid!important;overflow:hidden!important}
+ .sheet:before{inset:3mm!important}
+ .topline{grid-template-columns:30mm minmax(0,1fr) 30mm!important;gap:6mm!important;padding-bottom:5mm!important}
+ .logo{width:28mm!important;height:25mm!important}
+ .org h1{font-size:22pt!important}
+ .org p{font-size:11pt!important}
+ .ribbon{font-size:25pt!important;margin:7mm auto 4mm!important}
+ .subtitle{font-size:13pt!important}
+ .student{font-size:27pt!important;margin:5mm auto 3mm!important;width:82%!important}
+ .info{font-size:13pt!important;line-height:1.65!important;margin:4mm auto!important;max-width:230mm!important}
+ .course{font-size:17pt!important;padding:1mm 7mm!important}
+ .score{font-size:12pt!important;margin:2mm!important}
+ .bottom{grid-template-columns:1fr 1fr 1fr!important;gap:8mm!important;margin-top:8mm!important}
+ .seal{min-height:25mm!important}
+ .seal img{max-width:32mm!important;max-height:27mm!important}
+ .sign img{width:42mm!important;height:20mm!important}
+ .date{font-size:11pt!important;line-height:1.6!important}
+ .qrrow{gap:6mm!important;margin-top:5mm!important;padding-top:3mm!important}
+ .qrrow img{width:25mm!important;height:25mm!important}
+ .reg{font-size:10pt!important}
+ .foot{font-size:9pt!important;margin-top:3mm!important}
  body[data-layout="portrait"] .sheet{width:210mm;height:297mm;min-height:297mm}
  body[data-layout="portrait"] .bottom{grid-template-columns:1fr;gap:10mm;margin-top:12mm}
  body[data-layout="portrait"] .qrrow{margin-top:10mm}
