@@ -31,12 +31,13 @@ a{color:#1d4ed8}footer{text-align:center;color:#64748b;padding:22px;font-size:13
 <form id="form"><label for="number">Online Registration No.</label><input id="number" name="number" placeholder="SEA-2026-XXXXXXXXXXXXXX" autocomplete="off" required maxlength="40"><button id="submit" type="submit">سرتیفیکټ تصدیق کړه</button></form>
 <div id="status" role="status" aria-live="polite"></div>
 <div id="result">
-<div class="verified">✓ سرتیفیکټ معتبر دی — VERIFIED</div>
+<div class="verified" id="statusBadge">✓ سرتیفیکټ معتبر دی — VERIFIED</div>
 <div class="field"><span>د ثبت شمېره</span><strong id="r-number"></strong></div>
 <div class="field"><span>د شاګرد نوم</span><strong id="r-name"></strong></div>
 <div class="field"><span>د پلار نوم</span><strong id="r-father"></strong></div>
 <div class="field"><span>کورس / مضمون</span><strong id="r-course"></strong></div>
 <div class="field"><span>د صادرېدو نېټه</span><strong id="r-date"></strong></div>
+<div class="field"><span>د اعتبار ختمېدو نېټه</span><strong id="r-expiry">دایمي / نه ختمېږي</strong></div>
 <p class="muted" style="text-align:center">دا معلومات د Sarwan Education Academy له رسمي ثبت څخه ترلاسه شول.</p>
 <div id="qr"></div><p class="muted" style="text-align:center">د دې تصدیق پاڼې QR Code</p>
 </div>
@@ -63,10 +64,15 @@ async function verify(number){
     $("r-father").textContent=c.father_name||"نه دی ثبت شوی";$("r-course").textContent=c.course_name;
     
     $("r-date").textContent=new Date(c.issued_at).toLocaleDateString("ps-AF");
+    $("r-expiry").textContent=c.expires_at?new Date(c.expires_at+"T00:00:00").toLocaleDateString("ps-AF"):"دایمي / نه ختمېږي";
+    const badge=$("statusBadge");
+    if(c.status==="expired"){badge.textContent="⚠ د سرتیفیکټ اعتبار ختم شوی — EXPIRED";badge.style.color="#9f1239";}
+    else if(c.status==="revoked"){badge.textContent="✕ سرتیفیکټ لغوه شوی — REVOKED";badge.style.color="#9f1239";}
+    else{badge.textContent="✓ سرتیفیکټ معتبر دی — VERIFIED";badge.style.color="#15803d";}
     $("result").style.display="block";
     const url=location.origin+location.pathname+"?number="+encodeURIComponent(c.registration_no);
     if(window.QRCode)QRCode.toCanvas(url,{width:180,margin:1},(err,canvas)=>{if(!err)$("qr").append(canvas)});
-    showStatus("تصدیق بریالی شو؛ دا سرتیفیکټ زموږ په رسمي ثبت کې موجود دی.",true);
+    showStatus(c.status==="valid"?"تصدیق بریالی شو؛ دا سرتیفیکټ اوس معتبر دی.":c.status==="expired"?"دا سرتیفیکټ زموږ په ثبت کې شته، خو د اعتبار موده یې ختمه شوې ده.":"دا سرتیفیکټ زموږ په ثبت کې شته، خو لغوه شوی دی.",c.status==="valid");
   }catch(e){showStatus("له سرور سره اړیکه ټینګه نه شوه. لږ وروسته بیا هڅه وکړئ.",false);}
   finally{$("submit").disabled=false;$("submit").textContent="سرتیفیکټ تصدیق کړه";}
 }
