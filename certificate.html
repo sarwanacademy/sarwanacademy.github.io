@@ -283,11 +283,12 @@ async function loadCertificate(){
    if(error||!data)throw new Error("د اکاډمۍ سرتیفیکټ ونه موندل شو یا د مدیر لاسرسی نشته.");
    c=data;
   }else{
-   let query=client.from("organization_certificates").select("*");
+   let query=client.from("organization_certificates").select("public_token");
    query=token?query.eq("public_token",token):query.eq("registration_no",number);
    const {data,error}=await query.maybeSingle();
-   if(error||!data)throw new Error("د ادارې سرتیفیکټ ونه موندل شو یا لاسرسی نشته.");
-   c=data;organizationCertificate=true;
+   if(error||!data?.public_token)throw new Error("د ادارې سرتیفیکټ ونه موندل شو یا لاسرسی نشته.");
+   location.replace("organization-certificate.html?token="+encodeURIComponent(data.public_token));
+   return;
   }
   $("studentName").textContent=c.student_name;$("fatherName").textContent=c.father_name||"—";
   $("courseName").textContent=c.course_name;$("issueDate").textContent=new Date(c.issued_at).toLocaleDateString("en-GB");
