@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" dir="ltr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <title>Organization Certificate</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
@@ -38,9 +38,9 @@ body[data-layout="portrait"] .logo{width:95px;height:90px}
 body[data-layout="portrait"] .bottom{grid-template-columns:1fr;gap:20px;margin-top:28px}
 @media(max-width:700px){.sheet{padding:25px 18px;min-height:0}.topline{grid-template-columns:1fr;justify-items:center}.org h1{font-size:22px}.ribbon{font-size:26px}.student{font-size:28px;width:100%}.bottom{grid-template-columns:1fr;gap:20px;margin-top:24px}.logo{width:95px;height:85px}.qrrow{flex-direction:column}}
 @media print{
- body{background:#fff!important}
+ html,body{width:210mm!important;min-height:297mm!important;background:#fff!important;margin:0!important;padding:0!important}
  .toolbar,#loading,#error{display:none!important}
- .sheet{display:block!important;box-sizing:border-box!important;width:297mm!important;max-width:none!important;height:210mm!important;min-height:210mm!important;margin:0!important;padding:10mm!important;border:7px double var(--accent)!important;box-shadow:none!important;break-inside:avoid!important;page-break-inside:avoid!important;overflow:hidden!important}
+ .sheet{display:block!important;box-sizing:border-box!important;width:210mm!important;max-width:210mm!important;height:297mm!important;min-height:297mm!important;margin:0!important;padding:10mm!important;border:7px double var(--accent)!important;box-shadow:none!important;break-inside:avoid!important;page-break-inside:avoid!important;overflow:hidden!important}
  .sheet:before{inset:3mm!important}
  .topline{grid-template-columns:30mm minmax(0,1fr)!important;gap:6mm!important;padding-bottom:5mm!important}
  .logo{width:28mm!important;height:25mm!important}
@@ -61,7 +61,7 @@ body[data-layout="portrait"] .bottom{grid-template-columns:1fr;gap:20px;margin-t
  .qrrow img{width:25mm!important;height:25mm!important}
  .reg{font-size:10pt!important}
  .foot{font-size:9pt!important;margin-top:3mm!important}
- body[data-layout="portrait"] .sheet{width:210mm!important;height:297mm!important;min-height:297mm!important;max-width:none!important;padding:12mm!important;margin:0!important}
+ body[data-layout="portrait"] .sheet{width:210mm!important;height:297mm!important;min-height:297mm!important;max-width:210mm!important;padding:12mm!important;margin:0!important}
  body[data-layout="portrait"] .topline{grid-template-columns:28mm minmax(0,1fr)!important;gap:4mm!important;padding-bottom:7mm!important}
  body[data-layout="portrait"] .logo{width:26mm!important;height:25mm!important}
  body[data-layout="portrait"] .org h1{font-size:20pt!important}
@@ -128,10 +128,10 @@ async function load(){
  const {data:c,error}=await client.from("organization_certificates").select("*").eq("public_token",token).maybeSingle();
  if(error||!c)throw new Error("Organization certificate not found.");
  const org=c.organization_snapshot||{},tpl=c.template_snapshot||{},d=tpl.design||{};
- const layout="portrait"; // Organization certificates use a full-page A4 portrait layout.
+ const layout="portrait"; // Force organization certificates to full-page A4 portrait.
  document.body.dataset.layout=layout;
  document.body.dataset.template=["classic","modern","elegant","custom"].includes(tpl.type)?tpl.type:"classic";
- const pageStyle=document.createElement("style");pageStyle.textContent="@page{size:A4 portrait;margin:0}";document.head.append(pageStyle);
+ const pageStyle=document.createElement("style");pageStyle.textContent="@page{size:A4 portrait!important;margin:0!important}";document.head.append(pageStyle);
  const primary=safeColor(d.primaryColor,"#123b65"),accent=safeColor(d.accentColor,"#d4af37");
  const sheet=$("sheet");
  sheet.style.setProperty("--primary",primary);sheet.style.setProperty("--accent",accent);
