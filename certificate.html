@@ -84,10 +84,11 @@ html,body{width:297mm!important;height:210mm!important;min-height:0!important;ma
 #certificate .role{font-size:8pt!important}
 #certificate .foot{font-size:7pt!important}
 }
+.toolbar #certificateBackButton{background:#526b9b!important}.toolbar #certificateBackButton:focus-visible{outline:3px solid #d5a52e;outline-offset:3px}
 </style>
 </head>
 <body>
-<div class="toolbar"><button onclick="window.print()">Print Certificate / Save PDF</button><a id="verifyLink" href="verify.html">Online Verification</a></div>
+<div class="toolbar"><button id="certificateBackButton" type="button">← Back</button><button onclick="window.print()">Print Certificate / Save PDF</button><a id="verifyLink" href="verify.html">Online Verification</a></div>
 <div id="loading">Certificate is loading. Please wait...</div><div id="error"></div>
 <section class="certificate" id="certificate">
 <div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
@@ -191,5 +192,7 @@ async function loadCertificate(){
 
 }
 loadCertificate().catch(e=>{$("loading").style.display="none";$("error").style.display="block";$("error").textContent=e.message||"سرتیفیکټ ونه موندل شو.";});
+
+ document.getElementById("certificateBackButton")?.addEventListener("click",()=>{if(window.history.length>1){window.history.back();}else{window.location.href="./index.html";}});
 </script>
 </body></html>
