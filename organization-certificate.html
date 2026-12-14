@@ -63,10 +63,11 @@ body[data-layout="portrait"] .bottom{grid-template-columns:1fr;gap:20px;margin-t
  .foot{font-size:7pt!important;margin-top:1mm!important}
  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
 }
+.toolbar #certificateBackButton{background:#526b9b!important}.toolbar #certificateBackButton:focus-visible{outline:3px solid #d5a52e;outline-offset:3px}
 </style>
 </head>
 <body>
-<div class="toolbar"><button id="printBtn" disabled onclick="printCertificate()">Loading certificate…</button><a id="verifyLink" href="verify.html">Verify Online</a></div>
+<div class="toolbar"><button id="certificateBackButton" type="button">← Back</button><button id="printBtn" disabled onclick="printCertificate()">Loading certificate…</button><a id="verifyLink" href="verify.html">Verify Online</a></div>
 <div id="loading">Loading certificate...</div><div id="error" role="alert"></div>
 <section class="sheet" id="sheet">
  <header class="topline">
@@ -199,5 +200,7 @@ async function load(){
  $("loading").style.display="none";sheet.style.display="block";const pb=$("printBtn");pb.disabled=false;pb.textContent="Print / Save as PDF";
 }
 load().catch(e=>fail(e.message||"Certificate could not be loaded."));
+
+ document.getElementById("certificateBackButton")?.addEventListener("click",()=>{if(window.history.length>1){window.history.back();}else{window.location.href="./index.html";}});
 </script>
 </body></html>
