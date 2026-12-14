@@ -555,7 +555,7 @@ async function loadOrganizations(){
  if(templateRes.error){if(list)list.textContent="د قالبونو لېست ونه لوستل شو: "+templateRes.error.message;return;}
  if(certRes.error){if(certList)certList.textContent="د تصدیق‌لیکونو لېست ونه لوستل شو: "+certRes.error.message;return;}
  orgCache=orgRes.data||[];orgTemplateCache=templateRes.data||[];
- const fill=(id,rows,placeholder)=>{const el=$(id);if(!el)return;const old=el.value;el.innerHTML="";const empty=document.createElement("option");empty.value="";empty.textContent=placeholder;el.append(empty);rows.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.name;el.append(o)});if(rows.some(x=>x.id===old))el.value=old;};
+ const fill=(id,rows,placeholder)=>{const el=$(id);if(!el)return;const old=el.value;el.innerHTML="";const empty=document.createElement("option");empty.value="";empty.textContent=placeholder;el.append(empty);rows.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.name||x.title||x.full_name||"—";el.append(o)});if(rows.some(x=>x.id===old))el.value=old;};
  fill("templateOrganization",orgCache,"اداره وټاکئ");
  fill("issueOrganization",orgCache,"اداره وټاکئ");
  fill("issueTemplate",orgTemplateCache.filter(x=>x.organization_id===$("issueOrganization")?.value),"قالب وټاکئ");
@@ -570,8 +570,17 @@ async function loadOrganizations(){
    const title=document.createElement("h3");title.textContent=o.name+" ("+o.code+")";card.append(title);
    const meta=document.createElement("div");meta.className="muted";meta.textContent="مدیر: "+(o.manager_name||"—")+" | د اعتبار default: "+(o.default_validity_months?o.default_validity_months+" میاشتې":"دایمي")+" | حالت: "+(o.active?"فعاله":"بنده");card.append(meta);
    const actions=document.createElement("div");actions.className="row";
+   const edit=document.createElement("button");edit.textContent="اداره ایډیټ";edit.onclick=async()=>{
+    const name=prompt("د ادارې نوم:",o.name);if(name===null)return;if(!name.trim())return say("د ادارې نوم تش نه شي پاتې کېدای.");
+    const manager=prompt("د مدیر نوم:",o.manager_name||"");if(manager===null)return;
+    const title=prompt("د مدیر دنده:",o.manager_title||"");if(title===null)return;
+    const months=prompt("Default اعتبار په میاشتو کې (خالي = دایمي):",o.default_validity_months||"");if(months===null)return;
+    const validity=months.trim()?Number(months):null;if(validity!==null&&(!Number.isInteger(validity)||validity<1||validity>1200))return say("د اعتبار موده ناسمه ده.");
+    const {error}=await db.from("organizations").update({name:name.trim(),manager_name:manager.trim(),manager_title:title.trim(),default_validity_months:validity,updated_at:new Date().toISOString()}).eq("id",o.id);
+    if(error)return say("اداره ایډیټ نه شوه: "+error.message);say("د ادارې معلومات تازه شول.");await loadOrganizations();
+   };
    const toggle=document.createElement("button");toggle.className=o.active?"red":"green";toggle.textContent=o.active?"اداره بنده کړه":"بېرته فعاله کړه";toggle.onclick=async()=>{const {error}=await db.from("organizations").update({active:!o.active,updated_at:new Date().toISOString()}).eq("id",o.id);if(error)return say("د ادارې حالت بدل نه شو: "+error.message);await loadOrganizations();};
-   actions.append(toggle);card.append(actions);list.append(card);
+   actions.append(edit,toggle);card.append(actions);list.append(card);
   });
  }
  if(certList){
@@ -605,8 +614,23 @@ $("saveOrganization").onclick=async()=>{
  if(!/^[A-Z0-9_-]{2,12}$/.test(code)||!name)return say("د ادارې سم کوډ او بشپړ نوم ولیکئ.");
  const payload={code,name,manager_name:$("orgManager").value.trim(),manager_title:$("orgManagerTitle").value.trim(),contact:$("orgContact").value.trim(),logo_url:$("orgLogo").value.trim()||null,signature_url:$("orgSignature").value.trim()||null,stamp_url:$("orgStamp").value.trim()||null,default_validity_months:months?Number(months):null};
  if(months&&(!Number.isInteger(payload.default_validity_months)||payload.default_validity_months<1||payload.default_validity_months>1200))return say("د اعتبار موده له ۱ تر ۱۲۰۰ میاشتو پورې ولیکئ.");
+ const uploadAsset=async(fileId,label,current)=>{
+  const file=$(fileId).files?.[0];if(!file)return current;
+  if(!file.type.startsWith("image/")||file.size>5*1024*1024)throw new Error(label+" باید انځور وي او تر ۵MB کم وي.");
+  const ext=(file.name.split(".").pop()||"png").toLowerCase().replace(/[^a-z0-9]/g,"")||"png";
+  const path=code+"/"+label+"-"+crypto.randomUUID()+"."+ext;
+  const {error}=await db.storage.from("organization-assets").upload(path,file,{upsert:false,contentType:file.type});
+  if(error)throw new Error(label+" پورته نه شو: "+error.message);
+  return db.storage.from("organization-assets").getPublicUrl(path).data.publicUrl;
+ };
+ try{
+  payload.logo_url=await uploadAsset("orgLogoFile","logo",payload.logo_url);
+  payload.signature_url=await uploadAsset("orgSignatureFile","signature",payload.signature_url);
+  payload.stamp_url=await uploadAsset("orgStampFile","stamp",payload.stamp_url);
+ }catch(e){return say(e.message);}
  const {error}=await db.from("organizations").insert(payload);if(error)return say("اداره ثبت نه شوه: "+error.message);
  ["orgCode","orgName","orgManager","orgManagerTitle","orgValidity","orgContact","orgLogo","orgSignature","orgStamp"].forEach(id=>$(id).value="");
+ ["orgLogoFile","orgSignatureFile","orgStampFile"].forEach(id=>$(id).value="");
  say("اداره په بریالیتوب ثبت شوه.");await loadOrganizations();
 };
 $("saveOrgTemplate").onclick=async()=>{
