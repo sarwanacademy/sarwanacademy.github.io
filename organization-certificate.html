@@ -131,7 +131,7 @@ async function load(){
  const layout="portrait"; // Force organization certificates to full-page A4 portrait.
  document.body.dataset.layout=layout;
  document.body.dataset.template=["classic","modern","elegant","custom"].includes(tpl.type)?tpl.type:"classic";
- const pageStyle=document.createElement("style");pageStyle.textContent="@page{size:A4 portrait!important;margin:0!important}";document.head.append(pageStyle);
+ const pageStyle=document.createElement("style");pageStyle.textContent="@page{size:A4 portrait;margin:0}";document.head.append(pageStyle);
  const primary=safeColor(d.primaryColor,"#123b65"),accent=safeColor(d.accentColor,"#d4af37");
  const sheet=$("sheet");
  sheet.style.setProperty("--primary",primary);sheet.style.setProperty("--accent",accent);
