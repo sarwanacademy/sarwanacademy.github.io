@@ -433,7 +433,7 @@ async function results(){
    const line=document.createElement("div");line.className="muted";line.textContent=(profile.full_name||"نامعلوم شاګرد")+" — "+(profile.father_name||"—")+" — "+x.score+"/"+x.total+" ("+pct.toFixed(2)+"%)";row.append(line);
    if(pct>75){
     const existing=certByAttempt.get(x.id);
-    if(existing&&!existing.revoked){const link=document.createElement("a");link.href="certificate.html?number="+encodeURIComponent(existing.registration_no);link.textContent="سرتیفیکټ وګورئ / چاپ کړئ";link.style.cssText="display:inline-block;margin:8px 6px;padding:10px 14px;border-radius:9px;background:#12365e;color:white;text-decoration:none;font-weight:bold";row.append(link);}
+    if(existing){const link=document.createElement("a");link.href="certificate.html?number="+encodeURIComponent(existing.registration_no);link.textContent=existing.revoked?"لغوه شوی سرتیفیکټ وګورئ":"سرتیفیکټ وګورئ / چاپ کړئ";link.style.cssText="display:inline-block;margin:8px 6px;padding:10px 14px;border-radius:9px;background:#12365e;color:white;text-decoration:none;font-weight:bold";row.append(link);if(existing.revoked){const note=document.createElement("span");note.className="muted";note.textContent=" — دا سرتیفیکټ لغوه شوی؛ د همدې امتحان لپاره نوی سرتیفیکټ له دې برخې نه شي صادرېدای.";row.append(note);}}
     else{
      const validity=document.createElement("select");validity.style.cssText="display:block;max-width:280px;margin:9px 0;padding:10px;border:1px solid #cbd5e1;border-radius:9px";
      [["","د اعتبار موده وټاکئ"],["permanent","دایمي / د ختمېدو نېټه نه لري"],["6","۶ میاشتې"],["12","۱ کال"],["24","۲ کاله"],["36","۳ کاله"],["custom_months","خپله موده (میاشتې)"],["custom","ځانګړې نېټه"]].forEach(([v,label])=>{const o=document.createElement("option");o.value=v;o.textContent=label;validity.append(o);});
@@ -549,7 +549,7 @@ async function loadOrganizations(){
  const [orgRes,templateRes,certRes]=await Promise.all([
   db.from("organizations").select("*").order("created_at",{ascending:false}),
   db.from("organization_certificate_templates").select("*").order("created_at",{ascending:false}),
-  db.from("organization_certificates").select("id,public_token,registration_no,student_name,father_name,course_name,percentage,issued_at,expires_at,revoked,organization_id,organization_snapshot").order("issued_at",{ascending:false}).limit(100)
+  db.from("organization_certificates").select("id,public_token,registration_no,student_id,exam_id,attempt_id,student_name,father_name,course_name,percentage,issued_at,expires_at,revoked,organization_id,organization_snapshot").order("issued_at",{ascending:false}).limit(100)
  ]);
  if(orgRes.error){if(list)list.textContent="د ادارو لېست ونه لوستل شو: "+orgRes.error.message;return;}
  if(templateRes.error){if(list)list.textContent="د قالبونو لېست ونه لوستل شو: "+templateRes.error.message;return;}
@@ -589,6 +589,7 @@ async function loadOrganizations(){
   [["active","فعال تصدیق‌لیکونه"],["expired","ختم شوي"],["revoked","لغوه شوي"],["all","ټول"]].forEach(([v,label])=>{const op=document.createElement("option");op.value=v;op.textContent=label;filter.append(op)});
   const renderOrgCertificates=()=>{
    const today=new Date().toISOString().slice(0,10);
+   const duplicateCounts=new Map();(certRes.data||[]).forEach(c=>{if(c.attempt_id){const k=c.organization_id+"|"+c.attempt_id;duplicateCounts.set(k,(duplicateCounts.get(k)||0)+1);}});
    const rows=(certRes.data||[]).filter(c=>filter.value==="all"||(filter.value==="revoked"?c.revoked:filter.value==="expired"?!c.revoked&&c.expires_at&&c.expires_at<today:!c.revoked&&(!c.expires_at||c.expires_at>=today)));
    const prior=certList.querySelector(".org-cert-rows");if(prior)prior.remove();
    const rowsBox=document.createElement("div");rowsBox.className="org-cert-rows";
@@ -597,7 +598,7 @@ async function loadOrganizations(){
    const card=document.createElement("article");card.className="item";
    const heading=document.createElement("b");heading.textContent=c.student_name+" — "+(c.organization_snapshot?.name||"اداره");card.append(heading);
    const detail=document.createElement("div");detail.className="muted";detail.textContent=c.registration_no+" | "+c.course_name+" | "+(c.percentage==null?"لاسي تایید":Number(c.percentage).toFixed(2)+"%")+" | "+(c.expires_at||"دایمي");card.append(detail);
-   const status=document.createElement("b");const expired=!!c.expires_at&&c.expires_at<new Date().toISOString().slice(0,10);status.textContent=c.revoked?"لغوه شوی":expired?"اعتبار ختم شوی":"معتبر";status.style.color=c.revoked||expired?"#be123c":"#059669";card.append(status);
+   const status=document.createElement("b");const expired=!!c.expires_at&&c.expires_at<new Date().toISOString().slice(0,10),duplicateCount=c.attempt_id?duplicateCounts.get(c.organization_id+"|"+c.attempt_id)||0:0;status.textContent=duplicateCount>1?"⚠ تکراري ثبت ("+duplicateCount+")":c.revoked?"لغوه شوی":expired?"اعتبار ختم شوی":"معتبر";status.style.color=duplicateCount>1||c.revoked||expired?"#be123c":"#059669";card.append(status);
    const print=document.createElement("a");print.href="organization-certificate.html?token="+encodeURIComponent(c.public_token);print.target="_blank";print.rel="noopener";print.textContent="چاپ / PDF";print.style.cssText="display:inline-block;margin:8px;padding:9px 12px;background:#1d4ed8;color:white;border-radius:8px;text-decoration:none";card.append(print);
    const verify=document.createElement("a");verify.href="verify.html?token="+encodeURIComponent(c.public_token);verify.target="_blank";verify.rel="noopener";verify.textContent="عامه QR تصدیق";verify.style.cssText="display:inline-block;margin:8px;padding:9px 12px;background:#0f766e;color:white;border-radius:8px;text-decoration:none";card.append(verify);
    if(!c.revoked){const revoke=document.createElement("button");revoke.className="red";revoke.textContent="تصدیق‌لیک لغوه کول";revoke.onclick=async()=>{const reason=prompt("د لغوه کولو دلیل ولیکئ:");if(reason===null)return;if(!reason.trim())return say("د لغوه کولو دلیل اړین دی.");const {data,error}=await db.rpc("revoke_organization_certificate",{p_certificate_id:c.id,p_reason:reason.trim()});if(error)return say("تصدیق‌لیک لغوه نه شو: "+error.message);say("تصدیق‌لیک لغوه شو او د لغوه کولو تاریخچه ثبت شوه.");await loadOrganizations();};card.append(revoke);}
@@ -665,19 +666,21 @@ $("issueOrganization").onchange=()=>{
  orgTemplateCache.filter(t=>t.organization_id===id&&t.active).forEach(t=>{const op=document.createElement("option");op.value=t.id;op.textContent=t.name+" (v"+t.version+")";sel.append(op)});
  if(selected&&selected.default_validity_months&&!$("issueValidity").value)$("issueValidity").placeholder="د ادارې default: "+selected.default_validity_months+" میاشتې";
 };
+let issueStudentLoadId=0;
 $("issueStudent").onchange=async()=>{
- const studentId=$("issueStudent").value;
+ const request=++issueStudentLoadId,studentId=$("issueStudent").value;
  $("issueStudentName").value="";$("issueFatherName").value="";$("issueScore").value="";$("issueTotal").value="";
  if(!studentId)return;
- let st=studentsCache.find(x=>x.id===studentId);
  const {data:profile,error:profileError}=await db.from("profiles").select("id,full_name,father_name").eq("id",studentId).maybeSingle();
+ if(request!==issueStudentLoadId)return;
  if(profileError||!profile){say("د ټاکل شوي شاګرد معلومات ونه لوستل شول: "+(profileError?.message||"شاګرد ونه موندل شو"));return;}
- st=profile;
  $("issueStudentName").value=profile.full_name||"";
  $("issueFatherName").value=profile.father_name||"";
+ if(!profile.full_name||!profile.father_name){say("د دې شاګرد نوم یا د پلار نوم په پروفایل کې نیمګړی دی؛ لومړی د شاګرد پروفایل بشپړ کړئ.");}
  const examId=$("issueExam").value;
  if(examId){
   const {data:attempt,error:attemptError}=await db.from("attempts").select("id,score,total").eq("student_id",studentId).eq("exam_id",examId).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(request!==issueStudentLoadId)return;
   if(attemptError){say("د شاګرد د امتحان پایله ونه لوستل شوه: "+attemptError.message);return;}
   if(attempt){$("issueScore").value=attempt.score??"";$("issueTotal").value=attempt.total??"";}
   const ex=exams.find(e=>e.id===examId);$("issueCourse").value=ex?.subject||ex?.title||"";
@@ -685,13 +688,15 @@ $("issueStudent").onchange=async()=>{
 };
 $("issueExam").onchange=async()=>{
  $("issueScore").value="";$("issueTotal").value="";
+ const ex=exams.find(e=>e.id===$("issueExam").value);$("issueCourse").value=ex?.subject||ex?.title||"";
  const st=$("issueStudent").value;if(st)$("issueStudent").dispatchEvent(new Event("change"));
- const ex=exams.find(e=>e.id===$("issueExam").value);if(ex&&!$("issueCourse").value)$("issueCourse").value=ex.subject||ex.title||"";
 };
 $("issueOrgCertificate").onclick=async()=>{
+ const button=$("issueOrgCertificate");
+ if(button.disabled)return;
  if(role!=="admin"||!user)return say("یوازې مرکزي مدیر تصدیق‌لیک صادرولی شي.");
- const organization_id=$("issueOrganization").value,student_name=$("issueStudentName").value.trim(),course_name=$("issueCourse").value.trim();
- if(!organization_id||!$("issueTemplate").value||!$("issueStudent").value||!student_name||!course_name)return say("اداره، ځانګړی قالب، ټاکل شوی شاګرد، د شاګرد نوم او کورس اړین دي.");
+ const organization_id=$("issueOrganization").value,student_id=$("issueStudent").value||null,student_name=$("issueStudentName").value.trim(),father_name=$("issueFatherName").value.trim(),course_name=$("issueCourse").value.trim();
+ if(!organization_id||!$("issueTemplate").value||!student_id||!student_name||!father_name||!course_name)return say("اداره، ځانګړی قالب، ټاکل شوی شاګرد، د شاګرد بشپړ نوم، د پلار نوم او کورس اړین دي.");
  const threshold=Number($("issueThreshold").value);if(!Number.isFinite(threshold)||threshold<0||threshold>100)return say("د نمرو شرط له ۰ تر ۱۰۰ سلنې پورې وټاکئ.");
  const validityText=$("issueValidity").value.trim();let validity_months=null;
  if(validityText){validity_months=Number(validityText);if(!Number.isInteger(validity_months)||validity_months<1||validity_months>1200)return say("د اعتبار موده له ۱ تر ۱۲۰۰ میاشتو پورې ولیکئ.");}
@@ -701,19 +706,21 @@ $("issueOrgCertificate").onclick=async()=>{
  const manual=$("issueManual").checked,reason=$("issueReason").value.trim();
  if((!scoreText||!totalText)&&!manual)return say("نمرې او ټولې نمرې ولیکئ، یا لاسي استثنا د دلیل سره تایید کړئ.");
  if(manual&&!reason)return say("د لاسي استثنا دلیل اړین دی.");
- const exam_id=$("issueExam").value||null,student_id=$("issueStudent").value||null;
- let attempt_id=null;
- if(exam_id&&student_id){const {data:attempt}=await db.from("attempts").select("id").eq("exam_id",exam_id).eq("student_id",student_id).order("created_at",{ascending:false}).limit(1).maybeSingle();attempt_id=attempt?.id||null;}
- const payload={organization_id,template_id:$("issueTemplate").value||null,exam_id,student_id,attempt_id,student_name,father_name:$("issueFatherName").value.trim(),course_name,score:scoreText?Number(scoreText):null,total:totalText?Number(totalText):null,eligibility_threshold:threshold,manual_override:manual,manual_exception_reason:reason||null,validity_months,expires_at:expiry,permanent:$("issuePermanent").checked};
- const button=$("issueOrgCertificate");button.disabled=true;button.textContent="ثبتېږي...";
- const {data,error}=await db.rpc("issue_organization_certificate",{p_payload:payload});
- button.disabled=false;button.textContent="تصدیق‌لیک صادر او تاییدول";
- if(error)return say("تصدیق‌لیک صادر نه شو: "+error.message);
- const result=data?.data||data;
- say("د ادارې تصدیق‌لیک صادر او د مرکزي مدیر له خوا تایید شو. د ثبت شمېره: "+(result.registration_no||""));
- ["issueStudentName","issueFatherName","issueCourse","issueScore","issueTotal","issueValidity","issueExpiry","issueReason"].forEach(id=>$(id).value="");
- $("issueManual").checked=false;$("issuePermanent").checked=false;
- await loadOrganizations();
+ const exam_id=$("issueExam").value||null;
+ button.disabled=true;button.textContent="ثبتېږي...";
+ try{
+  let attempt_id=null;
+  if(exam_id){const {data:attempt,error:attemptError}=await db.from("attempts").select("id").eq("exam_id",exam_id).eq("student_id",student_id).order("created_at",{ascending:false}).limit(1).maybeSingle();if(attemptError)throw attemptError;attempt_id=attempt?.id||null;}
+  const payload={organization_id,template_id:$("issueTemplate").value,exam_id,student_id,attempt_id,student_name,father_name,course_name,score:scoreText?Number(scoreText):null,total:totalText?Number(totalText):null,eligibility_threshold:threshold,manual_override:manual,manual_exception_reason:reason||null,validity_months,expires_at:expiry,permanent:$("issuePermanent").checked};
+  const {data,error}=await db.rpc("issue_organization_certificate",{p_payload:payload});
+  if(error)throw error;
+  const result=data?.data||data;
+  say("د ادارې تصدیق‌لیک صادر شو. د ثبت شمېره: "+(result.registration_no||""));
+  ["issueStudentName","issueFatherName","issueCourse","issueScore","issueTotal","issueValidity","issueExpiry","issueReason"].forEach(id=>$(id).value="");
+  $("issueManual").checked=false;$("issuePermanent").checked=false;
+  await loadOrganizations();
+ }catch(error){say("تصدیق‌لیک صادر نه شو: "+(error.message||String(error)));}
+ finally{button.disabled=false;button.textContent="تصدیق‌لیک صادر او تاییدول";}
 };
 $("refreshOrganizations").onclick=loadOrganizations;
 
