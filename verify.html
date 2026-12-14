@@ -46,11 +46,15 @@ a{color:#1d4ed8}footer{text-align:center;color:#64748b;padding:22px;font-size:13
 <footer>© SARWAN EDUCATION ACADEMY | Manager: Matiullah Sarwan</footer>
 <script>
 const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+const initialToken=params.get("token");
+const initialNumber=params.get("number");
+const organizationEnglish=!!initialToken;
 function showStatus(message,ok){$("status").textContent=message;$("status").className=ok?"good":"bad";$("status").style.display="block";}
 function hideResult(){$("result").style.display="none";$("qr").innerHTML="";}
 async function verify(value,tokenMode=false){
   const cfg=window.SARWAN_CONFIG||{};
-  if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY){showStatus("د تصدیق خدمت تنظیمات ونه موندل شوې.",false);return;}
+  if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY){showStatus(organizationEnglish?"Verification service configuration is missing.":"د تصدیق خدمت تنظیمات ونه موندل شوې.",false);return;}
   $("submit").disabled=true;$("submit").textContent="مهرباني وکړئ، انتظار...";
   $("status").style.display="none";hideResult();
   try{
@@ -59,30 +63,41 @@ async function verify(value,tokenMode=false){
       body:JSON.stringify(tokenMode?{public_token:value}:{registration_no:value})
     });
     const data=await response.json();
-    if(!response.ok||!data.found){showStatus(data.message||data.error||"دا سرتیفیکټ په رسمي ثبت کې ونه موندل شو.",false);return;}
+    if(!response.ok||!data.found){showStatus(data.message||data.error||(organizationEnglish?"Certificate not found in the official registry.":"دا سرتیفیکټ په رسمي ثبت کې ونه موندل شو."),false);return;}
     const c=data.certificate;
     $("r-number").textContent=c.registration_no;$("r-name").textContent=c.student_name;
-    $("r-father").textContent=c.father_name||"نه دی ثبت شوی";$("r-course").textContent=c.course_name;
+    $("r-father").textContent=c.father_name||(organizationEnglish?"Not provided":"نه دی ثبت شوی");$("r-course").textContent=c.course_name;
     $("r-org").textContent=c.organization_name||"Sarwan Education Academy";
-    $("r-date").textContent=new Date(c.issued_at).toLocaleDateString("ps-AF");
-    $("r-expiry").textContent=c.expires_at?new Date(c.expires_at+"T00:00:00").toLocaleDateString("ps-AF"):"دایمي / نه ختمېږي";
+    $("r-date").textContent=new Date(c.issued_at).toLocaleDateString(organizationEnglish?"en-GB":"ps-AF");
+    $("r-expiry").textContent=c.expires_at?new Date(c.expires_at+"T00:00:00").toLocaleDateString(organizationEnglish?"en-GB":"ps-AF"):(organizationEnglish?"Permanent / No expiry":"دایمي / نه ختمېږي");
     const badge=$("statusBadge");
-    if(c.status==="expired"){badge.textContent="⚠ د سرتیفیکټ اعتبار ختم شوی — EXPIRED";badge.style.color="#9f1239";}
-    else if(c.status==="revoked"){badge.textContent="✕ سرتیفیکټ لغوه شوی — REVOKED";badge.style.color="#9f1239";}
-    else{badge.textContent="✓ سرتیفیکټ معتبر دی — VERIFIED";badge.style.color="#15803d";}
+    if(c.status==="expired"){badge.textContent=organizationEnglish?"⚠ Certificate expired — EXPIRED":"⚠ د سرتیفیکټ اعتبار ختم شوی — EXPIRED";badge.style.color="#9f1239";}
+    else if(c.status==="revoked"){badge.textContent=organizationEnglish?"✕ Certificate revoked — REVOKED":"✕ سرتیفیکټ لغوه شوی — REVOKED";badge.style.color="#9f1239";}
+    else{badge.textContent=organizationEnglish?"✓ Certificate is valid — VERIFIED":"✓ سرتیفیکټ معتبر دی — VERIFIED";badge.style.color="#15803d";}
     $("result").style.display="block";
     const query=tokenMode?"token="+encodeURIComponent(value):"number="+encodeURIComponent(c.registration_no);
     const url=location.origin+location.pathname+"?"+query;
     if(window.QRCode)QRCode.toCanvas(url,{width:180,margin:1},(err,canvas)=>{if(!err)$("qr").append(canvas)});
-    showStatus(c.status==="valid"?"تصدیق بریالی شو؛ دا سرتیفیکټ اوس معتبر دی.":c.status==="expired"?"دا سرتیفیکټ زموږ په ثبت کې شته، خو د اعتبار موده یې ختمه شوې ده.":"دا سرتیفیکټ زموږ په ثبت کې شته، خو لغوه شوی دی.",c.status==="valid");
-  }catch(e){showStatus("له سرور سره اړیکه ټینګه نه شوه. لږ وروسته بیا هڅه وکړئ.",false);}
-  finally{$("submit").disabled=false;$("submit").textContent="سرتیفیکټ تصدیق کړه";}
+    showStatus(organizationEnglish?(c.status==="valid"?"Verification successful. This certificate is valid.":c.status==="expired"?"This certificate is registered, but its validity period has expired.":"This certificate is registered, but it has been revoked."):(c.status==="valid"?"تصدیق بریالی شو؛ دا سرتیفیکټ اوس معتبر دی.":c.status==="expired"?"دا سرتیفیکټ زموږ په ثبت کې شته، خو د اعتبار موده یې ختمه شوې ده.":"دا سرتیفیکټ زموږ په ثبت کې شته، خو لغوه شوی دی."),c.status==="valid");
+  }catch(e){showStatus(organizationEnglish?"Could not connect to the verification server. Please try again.":"له سرور سره اړیکه ټینګه نه شوه. لږ وروسته بیا هڅه وکړئ.",false);}
+  finally{$("submit").disabled=false;$("submit").textContent=organizationEnglish?"Verify Certificate":"سرتیفیکټ تصدیق کړه";}
 }
 $("form").addEventListener("submit",e=>{e.preventDefault();const value=$("number").value.trim();const isToken=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);if(!value){showStatus("د ثبت شمېره یا QR کوډ ولیکئ.",false);return;}verify(value,isToken)});
-const params=new URLSearchParams(location.search);
-const initialToken=params.get("token");
-const initialNumber=params.get("number");
-if(initialToken){$("number").value=initialToken;verify(initialToken,true);}
+if(initialToken){
+ document.documentElement.lang="en";document.documentElement.dir="ltr";
+ document.title="Official Certificate Verification | Sarwan Education Academy";
+ document.querySelector("header p").textContent="Official Online Certificate Verification";
+ document.querySelector("h2").textContent="Verify Certificate Authenticity";
+ document.querySelector("main .muted").textContent="This certificate is verified against the official records of the issuing organization.";
+ document.querySelector("label").textContent="Registration Number / QR Verification Token";
+ $("number").placeholder="Enter verification token";
+ $("submit").textContent="Verify Certificate";
+ document.querySelectorAll("#result .field span:first-child").forEach((el,i)=>el.textContent=["Registration Number","Student Name","Father Name","Course","Issuing Organization","Issue Date","Expiry Date"][i]||el.textContent);
+ document.querySelector("#result .muted").textContent="These details were retrieved from the official issuing organization's records.";
+ document.querySelector("#result p:last-child").textContent="Verification QR Code";
+ document.querySelector("footer").textContent="Official certificate verification service";
+ $("number").value=initialToken;verify(initialToken,true);
+}
 else if(initialNumber){$("number").value=initialNumber;verify(initialNumber.toUpperCase(),false);}
 </script>
 </body></html>
