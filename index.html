@@ -204,6 +204,7 @@ header .brand-copy small{display:block;margin-top:7px;color:#e0eaff;font-size:13
  if(!back)return;
  const tabs=()=>Array.from(document.querySelectorAll("[data-tab]"));
  const activeTab=()=>tabs().find(b=>b.classList.contains("active"))?.dataset.tab||"exams";
+ let restoring=false;
  const dashboard=()=>document.getElementById("dashboard");
  const auth=()=>document.getElementById("auth");
  const setLabel=()=>{const lang=document.getElementById("lang")?.value||"ps";back.textContent=lang==="en"?"← Back":lang==="fa"?"← بازگشت":"← شاته";};
@@ -220,14 +221,14 @@ header .brand-copy small{display:block;margin-top:7px;color:#e0eaff;font-size:13
  back.addEventListener("click",goBack);
  document.addEventListener("click",e=>{
   const tab=e.target.closest?.("[data-tab]");
-  if(!tab)return;
+  if(!tab||restoring)return;
   const next=tab.dataset.tab;
   history.pushState({sarwanTab:next},"","#tab-"+encodeURIComponent(next));
  });
  window.addEventListener("popstate",e=>{
   const tab=e.state?.sarwanTab||"exams";
   const button=document.querySelector('[data-tab="'+tab+'"]');
-  if(button)button.click();
+  if(button){restoring=true;button.click();restoring=false;}
  });
  document.getElementById("lang")?.addEventListener("change",setLabel);
  setLabel();
