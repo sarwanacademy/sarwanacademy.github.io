@@ -628,7 +628,14 @@ $("saveOrganization").onclick=async()=>{
   payload.signature_url=await uploadAsset("orgSignatureFile","signature",payload.signature_url);
   payload.stamp_url=await uploadAsset("orgStampFile","stamp",payload.stamp_url);
  }catch(e){return say(e.message);}
- const {error}=await db.from("organizations").insert(payload);if(error)return say("اداره ثبت نه شوه: "+error.message);
+ const {data:created,error}=await db.from("organizations").insert(payload).select("id").single();if(error)return say("اداره ثبت نه شوه: "+error.message);
+ const presets=[
+  {organization_id:created.id,name:"Classic Gold",template_type:"classic",design_json:{primaryColor:"#092c55",accentColor:"#c99a28",layout:"landscape"}},
+  {organization_id:created.id,name:"Modern Blue",template_type:"modern",design_json:{primaryColor:"#174ea6",accentColor:"#60a5fa",layout:"landscape"}},
+  {organization_id:created.id,name:"Elegant Green",template_type:"elegant",design_json:{primaryColor:"#14532d",accentColor:"#d4af37",layout:"landscape"}}
+ ];
+ const {error:templateError}=await db.from("organization_certificate_templates").insert(presets);
+ if(templateError)say("اداره ثبت شوه، خو تیار قالبونه په اتومات ډول جوړ نه شول: "+templateError.message);
  ["orgCode","orgName","orgManager","orgManagerTitle","orgValidity","orgContact","orgLogo","orgSignature","orgStamp"].forEach(id=>$(id).value="");
  ["orgLogoFile","orgSignatureFile","orgStampFile"].forEach(id=>$(id).value="");
  say("اداره په بریالیتوب ثبت شوه.");await loadOrganizations();
