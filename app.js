@@ -492,13 +492,18 @@ async function loadCertificates(){
   if(!window.XLSX)return say("د Excel کتابتون پورته نه شو؛ انټرنېټ وګورئ.");
   exportBtn.disabled=true;exportBtn.textContent="Excel جوړېږي...";
   try{
-   const all=[];const batch=1000;
+   const all=[];const batch=1000;const exportFields="registration_no,student_name,father_name,course_name,expires_at,revoked";
    for(let offset=0;offset<certificateTotal;offset+=batch){
-    const {data:part,error:partError}=await db.from("certificates").select("registration_no,student_name,father_name,course_name").order("issued_at",{ascending:false}).range(offset,Math.min(offset+batch-1,certificateTotal-1));
+    let exportQuery=db.from("certificates").select(exportFields).order("issued_at",{ascending:false});
+    const today=new Date().toISOString().slice(0,10);
+    if(certificateFilter==="active")exportQuery=exportQuery.eq("revoked",false).or("expires_at.is.null,expires_at.gte."+today);
+    else if(certificateFilter==="expired")exportQuery=exportQuery.eq("revoked",false).lt("expires_at",today);
+    else if(certificateFilter==="revoked")exportQuery=exportQuery.eq("revoked",true);
+    const {data:part,error:partError}=await exportQuery.range(offset,Math.min(offset+batch-1,certificateTotal-1));
     if(partError)throw partError;
     all.push(...(part||[]));
    }
-   const rows=all.map((c,i)=>({"شمېره":i+1,"د زده‌کوونکي نوم":c.student_name||"","د پلار نوم":c.father_name||"","د کورس نوم":c.course_name||"","د سرتیفیکټ ثبت نمبر":c.registration_no||""}));
+   const rows=all.map((c,i)=>({"شمېره":i+1,"د زده‌کوونکي نوم":c.student_name||"","د پلار نوم":c.father_name||"","د کورس نوم":c.course_name||"","د سرتیفیکټ ثبت نمبر":c.registration_no||"","د اعتبار ختمېدو نېټه":c.expires_at||"دایمي","حالت":c.revoked?"لغوه شوی":c.expires_at&&c.expires_at<new Date().toISOString().slice(0,10)?"ختم شوی":"معتبر"}));
    const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{"شمېره":"","د زده‌کوونکي نوم":"","د پلار نوم":"","د کورس نوم":"","د سرتیفیکټ ثبت نمبر":""}]);
    ws["!cols"]=[{wch:10},{wch:28},{wch:25},{wch:28},{wch:34}];
    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"سرتیفیکټونه");
