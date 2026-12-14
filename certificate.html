@@ -253,25 +253,16 @@ body{margin:0;background:#edf1f7;color:#102b50;font-family:Georgia,"Noto Naskh A
 <script>
 const $=id=>document.getElementById(id);
 async function makeCertificateQR(url){
- const img=$("qr");
- img.alt="";
- img.removeAttribute("src");
- img.style.background="#fff";
- const encoded=encodeURIComponent(url);
- const sources=[
+ const img=$("qr");img.alt="Certificate verification QR code";img.removeAttribute("src");img.style.background="#fff";
+ if(window.QRCode&&typeof QRCode.toDataURL==="function"){
+  img.src=await QRCode.toDataURL(url,{width:600,margin:3,errorCorrectionLevel:"H"});
+  return;
+ }
+ const encoded=encodeURIComponent(url),sources=[
   "https://quickchart.io/qr?text="+encoded+"&size=600&margin=3&ecLevel=H",
   "https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=18&format=png&data="+encoded
  ];
- for(const src of sources){
-  try{
-   await new Promise((resolve,reject)=>{
-    img.onload=resolve;
-    img.onerror=reject;
-    img.src=src;
-   });
-   if(img.complete&&img.naturalWidth>=100)return;
-  }catch(e){img.removeAttribute("src");}
- }
+ for(const src of sources){try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=src;});if(img.complete&&img.naturalWidth>=100)return;}catch(e){img.removeAttribute("src");}}
  throw new Error("QR کوډ جوړ نه شو. انټرنېټ فعال کړئ او پاڼه بیا خلاصه کړئ.");
 }
 async function loadCertificate(){
@@ -288,9 +279,9 @@ async function loadCertificate(){
  let c=null,organizationCertificate=false;
  try{
   if(number.startsWith("SEA-")){
-   const response=await fetch(cfg.SUPABASE_URL+"/functions/v1/verify-certificate",{method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.SUPABASE_ANON_KEY},body:JSON.stringify({registration_no:number})});
-   const data=await response.json();if(!response.ok||!data.found)throw new Error(data.message||data.error||"دا سرتیفیکټ ونه موندل شو.");
-   c=data.certificate;
+   const {data,error}=await client.from("certificates").select("registration_no,student_name,father_name,course_name,score,total,percentage,issued_at,expires_at,revoked").eq("registration_no",number).maybeSingle();
+   if(error||!data)throw new Error("د اکاډمۍ سرتیفیکټ ونه موندل شو یا د مدیر لاسرسی نشته.");
+   c=data;
   }else{
    let query=client.from("organization_certificates").select("*");
    query=token?query.eq("public_token",token):query.eq("registration_no",number);
@@ -303,7 +294,7 @@ async function loadCertificate(){
   $("expiryDate").textContent=c.expires_at?new Date(c.expires_at+"T00:00:00").toLocaleDateString("en-GB"):"Permanent";
   const status=c.status||(c.revoked?"revoked":c.expires_at&&c.expires_at<new Date().toISOString().slice(0,10)?"expired":"valid");
   $("expiryStatus").textContent=status==="expired"?"EXPIRED":status==="revoked"?"REVOKED":c.expires_at?"VALID":"NO EXPIRY";
-  $("expiryStatus").style.color=status==="valid"?"#15803d":"#b91c1c";$("registration").textContent=c.registration_no;
+  $("expiryStatus").style.color=status==="valid"?"#15803d":"#b91c1c";$("registration").textContent=c.registration_no;if(!organizationCertificate&&c.score!==null&&c.total!==null){$("certificateScore").textContent="Score: "+c.score+" / "+c.total+(c.percentage!==null?" ("+Number(c.percentage).toFixed(2)+"%)":"");$("certificateScore").style.display="block";}
   if(organizationCertificate){
    const org=c.organization_snapshot||{},tpl=c.template_snapshot||{},design=tpl.design||{};
    document.querySelector(".academy").textContent=org.name||"Organization";
