@@ -1,4 +1,4 @@
-(()=>{const $=id=>document.getElementById(id),cfg=window.SARWAN_CONFIG||{};let db,user,role="student",exams=[],studentsCache=[],editingExamId=null,current=null,answers={},stream=null,interval=null,left=0,questionTimerInterval=null,questionSecondsLeft=0,questionIndex=0,lang=(()=>{try{return localStorage.getItem("sarwan_language")||"ps"}catch{return"ps"}})(),submitting=false,studentLiveRoom=null,liveMonitorTimer=null,liveRooms=new Map(),liveConnecting=new Set(),liveReconnectTimers=new Map(),liveLoading=false,certificatePage=0,certificatePageSize=50,certificateTotal=0;
+(()=>{const $=id=>document.getElementById(id),cfg=window.SARWAN_CONFIG||{};let db,user,role="student",exams=[],studentsCache=[],editingExamId=null,current=null,answers={},stream=null,interval=null,left=0,questionTimerInterval=null,questionSecondsLeft=0,questionIndex=0,lang=(()=>{try{return localStorage.getItem("sarwan_language")||"ps"}catch{return"ps"}})(),submitting=false,studentLiveRoom=null,liveMonitorTimer=null,liveRooms=new Map(),liveConnecting=new Set(),liveReconnectTimers=new Map(),liveLoading=false,certificatePage=0,certificatePageSize=50,certificateTotal=0,certificateFilter="active";
 const tr={ps:{welcome:"ښه راغلاست!",intro:"د آنلاین امتحانونو او زده‌کوونکو د مدیریت مرکز",login:"ننوتل",register:"د زده‌کوونکي ثبت",dashboard:"ډشبورډ",exams:"امتحانونه",create:"نوی امتحان",results:"پایلې",start:"پیل",finish:"امتحان ختمول",logout:"وتل",admin:"مدیر",student:"زده‌کوونکی",available:"شته امتحانونه",none:"اوس مهال امتحان نشته"},fa:{welcome:"خوش آمدید!",intro:"مرکز مدیریت امتحان‌های آنلاین",login:"ورود",register:"ثبت‌نام شاگرد",dashboard:"داشبورد",exams:"امتحان‌ها",create:"امتحان جدید",results:"نتایج",start:"شروع",finish:"پایان امتحان",logout:"خروج",admin:"مدیر",student:"شاگرد",available:"امتحان‌های موجود",none:"فعلاً امتحانی موجود نیست"},en:{welcome:"Welcome!",intro:"Online examination and student management center",login:"Sign in",register:"Student registration",dashboard:"Dashboard",exams:"Exams",create:"New exam",results:"Results",start:"Start",finish:"Finish exam",logout:"Log out",admin:"Admin",student:"Student",available:"Available exams",none:"No exams available"}};
 const t=k=>tr[lang][k]||k;
 const uiText={
@@ -435,12 +435,27 @@ async function results(){
     const existing=certByAttempt.get(x.id);
     if(existing&&!existing.revoked){const link=document.createElement("a");link.href="certificate.html?number="+encodeURIComponent(existing.registration_no);link.textContent="سرتیفیکټ وګورئ / چاپ کړئ";link.style.cssText="display:inline-block;margin:8px 6px;padding:10px 14px;border-radius:9px;background:#12365e;color:white;text-decoration:none;font-weight:bold";row.append(link);}
     else{
+     const validity=document.createElement("select");validity.style.cssText="display:block;max-width:280px;margin:9px 0;padding:10px;border:1px solid #cbd5e1;border-radius:9px";
+     [["","د اعتبار موده وټاکئ"],["permanent","دایمي / د ختمېدو نېټه نه لري"],["6","۶ میاشتې"],["12","۱ کال"],["24","۲ کاله"],["36","۳ کاله"],["custom","ځانګړې نېټه"]].forEach(([v,label])=>{const o=document.createElement("option");o.value=v;o.textContent=label;validity.append(o);});
+     const customExpiry=document.createElement("input");customExpiry.type="date";customExpiry.min=new Date().toISOString().slice(0,10);customExpiry.style.cssText="display:none;max-width:280px;margin:8px 0;padding:10px";
+     validity.onchange=()=>{customExpiry.style.display=validity.value==="custom"?"block":"none";};
+     const validityLabel=document.createElement("label");validityLabel.textContent="د سرتیفیکټ د اعتبار موده:";validityLabel.style.cssText="display:block;margin-top:10px;font-weight:bold";
+     row.append(validityLabel,validity,customExpiry);
      const issue=document.createElement("button");issue.className="green";issue.textContent="سرتیفیکټ صادرول";issue.onclick=async()=>{
       if(role!=="admin"||!user)return say("یوازې مدیر سرتیفیکټ صادرولی شي.");
       if(!profile.full_name||!profile.father_name)return say("د شاګرد نوم یا د پلار نوم په پروفایل کې نشته؛ لومړی یې بشپړ کړئ.");
+      if(!validity.value)return say("د سرتیفیکټ د اعتبار موده وټاکئ.");
+      let validity_months=null,expires_at=null;
+      if(validity.value==="custom"){expires_at=customExpiry.value;if(!expires_at||expires_at<new Date().toISOString().slice(0,10))return say("د ختمېدو سمه راتلونکې نېټه وټاکئ.");}
+      else if(validity.value!=="permanent"){
+       validity_months=Number(validity.value);
+       const d=new Date(),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+validity_months);
+       const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));
+       expires_at=d.toISOString().slice(0,10);
+      }
       issue.disabled=true;issue.textContent="ثبتېږي...";
       const registration_no="SEA-"+new Date().getFullYear()+"-"+crypto.randomUUID().replace(/-/g,"").slice(0,14).toUpperCase();
-      const payload={registration_no,student_id:x.student_id,exam_id:x.exam_id,attempt_id:x.id,student_name:profile.full_name,father_name:profile.father_name,course_name:ex.subject||ex.title,score:x.score,total:x.total,percentage:Number(pct.toFixed(2)),revoked:false};
+      const payload={registration_no,student_id:x.student_id,exam_id:x.exam_id,attempt_id:x.id,student_name:profile.full_name,father_name:profile.father_name,course_name:ex.subject||ex.title,score:x.score,total:x.total,percentage:Number(pct.toFixed(2)),validity_months,expires_at,revoked:false};
       const {data:created,error:createError}=await db.from("certificates").insert(payload).select("registration_no").single();
       if(createError){issue.disabled=false;issue.textContent="سرتیفیکټ صادرول";return say("سرتیفیکټ ثبت نه شو: "+createError.message);}
       say("سرتیفیکټ په بریالیتوب صادر شو. د ثبت شمېره: "+created.registration_no);
@@ -459,13 +474,19 @@ async function loadCertificates(){
  if(role!=="admin"||!db)return;
  const box=$("certificateList");if(!box)return;
  box.textContent="د سرتیفیکټونو لېست لوستل کېږي...";
- const fields="id,registration_no,student_name,father_name,course_name,score,total,percentage,issued_at,revoked";
+ const fields="id,registration_no,student_name,father_name,course_name,score,total,percentage,issued_at,revoked,expires_at,validity_months";
  const from=certificatePage*certificatePageSize,to=from+certificatePageSize-1;
- const {data,error,count}=await db.from("certificates").select(fields,{count:"exact"}).order("issued_at",{ascending:false}).range(from,to);
+ const today=new Date().toISOString().slice(0,10);
+ let certificateQuery=db.from("certificates").select(fields,{count:"exact"}).order("issued_at",{ascending:false});
+ if(certificateFilter==="active")certificateQuery=certificateQuery.eq("revoked",false).or("expires_at.is.null,expires_at.gte."+today);
+ else if(certificateFilter==="expired")certificateQuery=certificateQuery.eq("revoked",false).lt("expires_at",today);
+ else if(certificateFilter==="revoked")certificateQuery=certificateQuery.eq("revoked",true);
+ const {data,error,count}=await certificateQuery.range(from,to);
  if(error){box.textContent="د سرتیفیکټونو لېست ونه لوستل شو: "+error.message;return;}
  certificateTotal=count||0;
  box.innerHTML="";
  const toolbar=document.createElement("div");toolbar.className="row";toolbar.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0";
+ const filter=document.createElement("select");filter.style.cssText="padding:10px;border:1px solid #cbd5e1;border-radius:9px";[["active","فعال سرتیفیکټونه"],["expired","ختم شوي سرتیفیکټونه"],["revoked","لغوه شوي سرتیفیکټونه"],["all","ټول سرتیفیکټونه"]].forEach(([v,label])=>{const o=document.createElement("option");o.value=v;o.textContent=label;filter.append(o);});filter.value=certificateFilter;filter.onchange=()=>{certificateFilter=filter.value;certificatePage=0;loadCertificates();};toolbar.append(filter);
  const exportBtn=document.createElement("button");exportBtn.className="green";exportBtn.textContent="ټول سرتیفیکټونه Excel ته ښکته کول";
  exportBtn.onclick=async()=>{
   if(!window.XLSX)return say("د Excel کتابتون پورته نه شو؛ انټرنېټ وګورئ.");
@@ -497,7 +518,9 @@ async function loadCertificates(){
   card.append(details);
   const reg=document.createElement("div");reg.style.cssText="direction:ltr;text-align:center;font-weight:700;color:#4338ca;margin:10px 0";reg.textContent="Registration No: "+c.registration_no;card.append(reg);
   const date=document.createElement("div");date.className="muted";date.textContent="د صادرېدو نېټه: "+(c.issued_at?new Date(c.issued_at).toLocaleString():"—");card.append(date);
-  const status=document.createElement("b");status.textContent=c.revoked?"لغوه شوی":"معتبر";status.style.color=c.revoked?"#be123c":"#059669";card.append(status);
+  const expired=!!c.expires_at&&c.expires_at<today;
+  const status=document.createElement("b");status.textContent=c.revoked?"لغوه شوی":expired?"اعتبار ختم شوی":"معتبر";status.style.color=c.revoked||expired?"#be123c":"#059669";card.append(status);
+  const expiry=document.createElement("div");expiry.className="muted";expiry.textContent="د اعتبار ختمېدو نېټه: "+(c.expires_at||"دایمي / نه ختمېږي");card.append(expiry);
   const actions=document.createElement("div");actions.className="row";
   if(!c.revoked){const print=document.createElement("a");print.href="certificate.html?number="+encodeURIComponent(c.registration_no);print.target="_blank";print.rel="noopener";print.textContent="سرتیفیکټ وګورئ / چاپ کړئ";print.style.cssText="display:inline-block;padding:10px 14px;border-radius:10px;background:linear-gradient(110deg,#1d4ed8,#7c3aed);color:white;text-decoration:none;font-weight:bold;margin:6px";actions.append(print);}
   const verify=document.createElement("a");verify.href="verify.html?number="+encodeURIComponent(c.registration_no);verify.target="_blank";verify.rel="noopener";verify.textContent="عامه تصدیق پاڼه";verify.style.cssText="display:inline-block;padding:10px 14px;border-radius:10px;background:linear-gradient(110deg,#059669,#0d9488);color:white;text-decoration:none;font-weight:bold;margin:6px";actions.append(verify);
