@@ -126,20 +126,42 @@ async function makeQr(url){
   $("qr").src=data;return true;
  }catch(e){$("qr").style.display="none";$("qrLabel").textContent="QR unavailable. Use the verification link.";return false;}
 }
+function readStoredAccessToken(){
+ for(let i=0;i<sessionStorage.length;i++){
+  const key=sessionStorage.key(i);if(!key)continue;
+  const raw=sessionStorage.getItem(key);if(!raw)continue;
+  let parsed=null;
+  try{parsed=JSON.parse(raw);}catch{
+   if(raw.startsWith("base64-")){try{parsed=JSON.parse(atob(raw.slice(7)));}catch{}}
+  }
+  const token=parsed?.access_token||parsed?.currentSession?.access_token||parsed?.session?.access_token;
+  if(typeof token==="string"&&token.split(".").length===3)return token;
+ }
+ return null;
+}
+async function requestJson(url,options,label){
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
+ try{const response=await fetch(url,{...options,signal:controller.signal});const body=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(body.message||body.msg||body.error_description||body.error||label+" failed (HTTP "+response.status+").");
+  return body;
+ }catch(e){if(e.name==="AbortError")throw new Error(label+" timed out. Please try again.");throw e;}
+ finally{clearTimeout(timer);}
+}
 async function load(){
- await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",()=>!!window.supabase?.createClient,"Database library");
  const cfg=window.SARWAN_CONFIG||{};
  if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY)throw new Error("Database configuration not found.");
- if(!window.supabase?.createClient)throw new Error("The database library failed to load.");
- const client=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- const {data:{session},error:sessionError}=await withTimeout(client.auth.getSession(),12000,"Administrator session check");
- if(sessionError||!session)throw new Error("Please sign in as the central administrator.");
- const {data:roleRow,error:roleError}=await withTimeout(client.from("user_roles").select("role").eq("user_id",session.user.id).maybeSingle(),12000,"Administrator permission check");
- if(roleError||roleRow?.role!=="admin")throw new Error("Only the central administrator can print certificates.");
+ const accessToken=readStoredAccessToken();
+ if(!accessToken)throw new Error("Administrator session not found. Return to the admin panel, sign in again, and reopen this certificate.");
+ const headers={apikey:cfg.SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken};
+ const user=await requestJson(cfg.SUPABASE_URL+"/auth/v1/user",{headers},"Administrator session check");
+ if(!user?.id)throw new Error("Administrator session expired. Please sign in again.");
+ const roles=await requestJson(cfg.SUPABASE_URL+"/rest/v1/user_roles?select=role&user_id=eq."+encodeURIComponent(user.id),{headers},"Administrator permission check");
+ if(!roles.length||roles[0].role!=="admin")throw new Error("Only the central administrator can print certificates.");
  const token=new URLSearchParams(location.search).get("token");
  if(!token)throw new Error("Certificate token is missing.");
- const {data:c,error}=await withTimeout(client.from("organization_certificates").select("*").eq("public_token",token).maybeSingle(),12000,"Certificate data request");
- if(error||!c)throw new Error("Organization certificate not found.");
+ const records=await requestJson(cfg.SUPABASE_URL+"/rest/v1/organization_certificates?select=*&public_token=eq."+encodeURIComponent(token),{headers},"Certificate data request");
+ const c=records[0];
+ if(!c)throw new Error("Organization certificate not found.");
  const org=c.organization_snapshot||{},tpl=c.template_snapshot||{},d=tpl.design||{};
  const layout="portrait"; // Force organization certificates to full-page A4 portrait.
  document.body.dataset.layout=layout;
