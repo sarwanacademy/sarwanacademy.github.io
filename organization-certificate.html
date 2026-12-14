@@ -40,7 +40,7 @@ body[data-layout="portrait"] .bottom{grid-template-columns:1fr;gap:20px;margin-t
 @media print{
  html,body{width:210mm!important;min-height:297mm!important;background:#fff!important;margin:0!important;padding:0!important}
  .toolbar,#loading,#error{display:none!important}
- .sheet{display:block!important;box-sizing:border-box!important;width:210mm!important;max-width:210mm!important;height:297mm!important;min-height:297mm!important;margin:0!important;padding:10mm!important;border:7px double var(--accent)!important;box-shadow:none!important;break-inside:avoid!important;page-break-inside:avoid!important;overflow:hidden!important}
+ .sheet{display:block!important;box-sizing:border-box!important;width:190mm!important;max-width:190mm!important;height:277mm!important;min-height:277mm!important;margin:0 auto!important;padding:8mm!important;border:7px double var(--accent)!important;box-shadow:none!important;break-inside:avoid!important;page-break-inside:avoid!important;overflow:hidden!important}
  .sheet:before{inset:3mm!important}
  .topline{grid-template-columns:30mm minmax(0,1fr)!important;gap:6mm!important;padding-bottom:5mm!important}
  .logo{width:28mm!important;height:25mm!important}
@@ -61,7 +61,7 @@ body[data-layout="portrait"] .bottom{grid-template-columns:1fr;gap:20px;margin-t
  .qrrow img{width:25mm!important;height:25mm!important}
  .reg{font-size:10pt!important}
  .foot{font-size:9pt!important;margin-top:3mm!important}
- body[data-layout="portrait"] .sheet{width:210mm!important;height:297mm!important;min-height:297mm!important;max-width:210mm!important;padding:12mm!important;margin:0!important}
+ body[data-layout="portrait"] .sheet{width:190mm!important;height:277mm!important;min-height:277mm!important;max-width:190mm!important;padding:8mm!important;margin:0 auto!important}
  body[data-layout="portrait"] .topline{grid-template-columns:28mm minmax(0,1fr)!important;gap:4mm!important;padding-bottom:7mm!important}
  body[data-layout="portrait"] .logo{width:26mm!important;height:25mm!important}
  body[data-layout="portrait"] .org h1{font-size:20pt!important}
@@ -83,7 +83,7 @@ body[data-layout="portrait"] .bottom{grid-template-columns:1fr;gap:20px;margin-t
 </style>
 </head>
 <body>
-<div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button><a id="verifyLink" href="verify.html">Verify Online</a></div>
+<div class="toolbar"><button id="printBtn" disabled onclick="printCertificate()">Loading certificate…</button><a id="verifyLink" href="verify.html">Verify Online</a></div>
 <div id="loading">Loading certificate...</div><div id="error" role="alert"></div>
 <section class="sheet" id="sheet">
  <header class="topline">
@@ -108,7 +108,17 @@ body[data-layout="portrait"] .bottom{grid-template-columns:1fr;gap:20px;margin-t
 const $=id=>document.getElementById(id);
 function fail(message){$("loading").style.display="none";$("error").style.display="block";$("error").textContent=message;}
 const safeColor=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(value||"")?value:fallback;
-function setImage(id,url){const img=$(id);if(!url){img.style.display="none";return;}img.onload=()=>{img.style.display="block";};img.onerror=()=>{img.style.display="none";};img.src=url;}
+function setImage(id,url){const img=$(id);if(!url){img.style.display="none";return Promise.resolve(false);}return new Promise(resolve=>{img.onload=()=>{img.style.display="block";resolve(true);};img.onerror=()=>{img.style.display="none";resolve(false);};img.src=url;});}
+async function printCertificate(){
+ const b=$("printBtn");if(b.disabled)return;
+ b.disabled=true;b.textContent="Preparing…";
+ try{
+  await Promise.all([...document.images].map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));
+  if(document.fonts?.ready)await document.fonts.ready;
+  await new Promise(resolve=>setTimeout(resolve,500));
+  window.print();
+ }finally{b.disabled=false;b.textContent="Print / Save as PDF";}
+}
 async function makeQr(url){
  if(!window.QRCode||typeof QRCode.toDataURL!=="function")throw new Error("The QR code library could not be loaded. Please check your internet connection.");
  const data=await QRCode.toDataURL(url,{width:360,margin:2,errorCorrectionLevel:"H"});
@@ -167,14 +177,14 @@ async function load(){
  setImage("orgLogo",org.logo_url);
  setImage("signature",org.signature_url);
  const seal=$("seal");
- if(org.stamp_url){const im=document.createElement("img");im.alt="Official stamp";im.onload=()=>{seal.replaceChildren(im);};im.onerror=()=>{seal.textContent="OFFICIAL SEAL";};im.src=org.stamp_url;}
+ if(org.stamp_url){const im=document.createElement("img");im.alt="Official stamp";im.onload=()=>{seal.replaceChildren(im);};im.onerror=()=>{seal.textContent="OFFICIAL SEAL";};im.src=org.stamp_url;await new Promise(resolve=>{im.onload=resolve;im.onerror=resolve;setTimeout(resolve,2500);});}
  $("registration").textContent="Registration No: "+(c.registration_no||"—");
  $("foot").textContent="This certificate can be verified online using its unique QR code.";
  const verify=location.origin+"/verify.html?token="+encodeURIComponent(c.public_token);
  $("verifyLink").href=verify;$("verifyAddress").href=verify;$("verifyAddress").textContent=verify;
  await makeQr(verify);
  document.title=(org.name||"Organization")+" Certificate - "+(c.student_name||"Student");
- $("loading").style.display="none";sheet.style.display="block";
+ if(!c.student_name||!c.father_name||!c.course_name)throw new Error("Certificate student details are missing in this record. Please reissue or correct the certificate record.");\n $("loading").style.display="none";sheet.style.display="block";const pb=$("printBtn");pb.disabled=false;pb.textContent="Print / Save as PDF";
 }
 load().catch(e=>fail(e.message||"Certificate could not be loaded."));
 </script>
