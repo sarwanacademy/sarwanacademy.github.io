@@ -436,19 +436,21 @@ async function results(){
     if(existing&&!existing.revoked){const link=document.createElement("a");link.href="certificate.html?number="+encodeURIComponent(existing.registration_no);link.textContent="سرتیفیکټ وګورئ / چاپ کړئ";link.style.cssText="display:inline-block;margin:8px 6px;padding:10px 14px;border-radius:9px;background:#12365e;color:white;text-decoration:none;font-weight:bold";row.append(link);}
     else{
      const validity=document.createElement("select");validity.style.cssText="display:block;max-width:280px;margin:9px 0;padding:10px;border:1px solid #cbd5e1;border-radius:9px";
-     [["","د اعتبار موده وټاکئ"],["permanent","دایمي / د ختمېدو نېټه نه لري"],["6","۶ میاشتې"],["12","۱ کال"],["24","۲ کاله"],["36","۳ کاله"],["custom","ځانګړې نېټه"]].forEach(([v,label])=>{const o=document.createElement("option");o.value=v;o.textContent=label;validity.append(o);});
+     [["","د اعتبار موده وټاکئ"],["permanent","دایمي / د ختمېدو نېټه نه لري"],["6","۶ میاشتې"],["12","۱ کال"],["24","۲ کاله"],["36","۳ کاله"],["custom_months","خپله موده (میاشتې)"],["custom","ځانګړې نېټه"]].forEach(([v,label])=>{const o=document.createElement("option");o.value=v;o.textContent=label;validity.append(o);});
      const customExpiry=document.createElement("input");customExpiry.type="date";customExpiry.min=new Date().toISOString().slice(0,10);customExpiry.style.cssText="display:none;max-width:280px;margin:8px 0;padding:10px";
-     validity.onchange=()=>{customExpiry.style.display=validity.value==="custom"?"block":"none";};
+     const customMonths=document.createElement("input");customMonths.type="number";customMonths.min="1";customMonths.max="1200";customMonths.step="1";customMonths.placeholder="د میاشتو شمېر (لږ تر لږه ۱)";customMonths.style.cssText="display:none;max-width:280px;margin:8px 0;padding:10px";
+     validity.onchange=()=>{customExpiry.style.display=validity.value==="custom"?"block":"none";customMonths.style.display=validity.value==="custom_months"?"block":"none";};
      const validityLabel=document.createElement("label");validityLabel.textContent="د سرتیفیکټ د اعتبار موده:";validityLabel.style.cssText="display:block;margin-top:10px;font-weight:bold";
-     row.append(validityLabel,validity,customExpiry);
+     row.append(validityLabel,validity,customExpiry,customMonths);
      const issue=document.createElement("button");issue.className="green";issue.textContent="سرتیفیکټ صادرول";issue.onclick=async()=>{
       if(role!=="admin"||!user)return say("یوازې مدیر سرتیفیکټ صادرولی شي.");
       if(!profile.full_name||!profile.father_name)return say("د شاګرد نوم یا د پلار نوم په پروفایل کې نشته؛ لومړی یې بشپړ کړئ.");
       if(!validity.value)return say("د سرتیفیکټ د اعتبار موده وټاکئ.");
       let validity_months=null,expires_at=null;
       if(validity.value==="custom"){expires_at=customExpiry.value;if(!expires_at||expires_at<new Date().toISOString().slice(0,10))return say("د ختمېدو سمه راتلونکې نېټه وټاکئ.");}
-      else if(validity.value!=="permanent"){
-       validity_months=Number(validity.value);
+      else if(validity.value==="custom_months"){validity_months=Number(customMonths.value);if(!Number.isInteger(validity_months)||validity_months<1||validity_months>1200)return say("د میاشتو شمېر له ۱ تر ۱۲۰۰ پورې ولیکئ.");}
+      else if(validity.value!=="permanent")validity_months=Number(validity.value);
+      if(validity_months!==null){
        const d=new Date(),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+validity_months);
        const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));
        expires_at=d.toISOString().slice(0,10);
