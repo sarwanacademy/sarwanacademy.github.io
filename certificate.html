@@ -238,7 +238,7 @@ body{margin:0;background:#edf1f7;color:#102b50;font-family:Georgia,"Noto Naskh A
 <div class="student" id="studentName">—</div>
 <div class="father">Son of: <b id="fatherName">—</b></div>
 <div class="passed">has successfully passed the examination of</div>
-<div class="course" id="courseName">—</div>
+<div class="course" id="courseName">—</div><div class="score" id="certificateScore" style="display:none"></div>
 <div class="message">We are proud of your hard work and excellent performance.<br>Keep striving for greater success!</div>
 </div>
 <div class="qrpanel"><div class="qrlabel">SCAN TO VERIFY</div><img id="qr" alt="Certificate verification QR code" width="150" height="150"><a id="verifyAddress" class="verify-address" href="#" target="_blank" rel="noopener">Verify online</a><div class="reg"><small>Online Registration No.</small><span id="registration">—</span></div></div>
@@ -285,26 +285,50 @@ async function loadCertificate(){
  if(roleError||roleRow?.role!=="admin")throw new Error("سرتیفیکټونه یوازې مدیر لیدلی شي.");
  const number=new URLSearchParams(location.search).get("number")||"";
  if(!number){$("loading").style.display="none";$("error").style.display="block";$("error").textContent="د سرتیفیکټ د ثبت شمېره نشته.";return;}
- if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY){$("loading").style.display="none";$("error").style.display="block";$("error").textContent="د تصدیق خدمت تنظیمات ونه موندل شول.";return;}
+ let c=null,organizationCertificate=false;
  try{
-  const response=await fetch(cfg.SUPABASE_URL+"/functions/v1/verify-certificate",{method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.SUPABASE_ANON_KEY},body:JSON.stringify({registration_no:number})});
-  const data=await response.json();
-  if(!response.ok||!data.found)throw new Error(data.message||data.error||"دا سرتیفیکټ ونه موندل شو.");
-  const c=data.certificate;
+  if(number.startsWith("SEA-")){
+   const response=await fetch(cfg.SUPABASE_URL+"/functions/v1/verify-certificate",{method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.SUPABASE_ANON_KEY},body:JSON.stringify({registration_no:number})});
+   const data=await response.json();if(!response.ok||!data.found)throw new Error(data.message||data.error||"دا سرتیفیکټ ونه موندل شو.");
+   c=data.certificate;
+  }else{
+   const {data,error}=await client.from("organization_certificates").select("*").eq("registration_no",number).maybeSingle();
+   if(error||!data)throw new Error("د ادارې سرتیفیکټ ونه موندل شو یا لاسرسی نشته.");
+   c=data;organizationCertificate=true;
+  }
   $("studentName").textContent=c.student_name;$("fatherName").textContent=c.father_name||"—";
   $("courseName").textContent=c.course_name;$("issueDate").textContent=new Date(c.issued_at).toLocaleDateString("en-GB");
   $("expiryDate").textContent=c.expires_at?new Date(c.expires_at+"T00:00:00").toLocaleDateString("en-GB"):"Permanent";
-  $("expiryStatus").textContent=c.status==="expired"?"EXPIRED":c.status==="revoked"?"REVOKED":c.expires_at?"VALID":"NO EXPIRY";
-  $("expiryStatus").style.color=c.status==="valid"?"#15803d":"#b91c1c";
-  $("registration").textContent=c.registration_no;
+  const status=c.status||(c.revoked?"revoked":c.expires_at&&c.expires_at<new Date().toISOString().slice(0,10)?"expired":"valid");
+  $("expiryStatus").textContent=status==="expired"?"EXPIRED":status==="revoked"?"REVOKED":c.expires_at?"VALID":"NO EXPIRY";
+  $("expiryStatus").style.color=status==="valid"?"#15803d":"#b91c1c";$("registration").textContent=c.registration_no;
+  if(organizationCertificate){
+   const org=c.organization_snapshot||{},tpl=c.template_snapshot||{},design=tpl.design||{};
+   document.querySelector(".academy").textContent=org.name||"Organization";
+   document.title="Certificate - "+c.student_name+" - "+(org.name||"Organization");
+   document.querySelector(".motto").textContent=org.manager_title||"Official Certificate";
+   const crest=document.querySelector(".crest");crest.replaceChildren();
+   if(org.logo_url){const logo=document.createElement("img");logo.src=org.logo_url;logo.alt="Organization logo";logo.className="academy-logo";crest.append(logo);}else crest.textContent=org.name||"";
+   const sig=document.querySelector(".signature img");if(org.signature_url){sig.src=org.signature_url;sig.alt="Authorized signature";}else sig.style.display="none";
+   document.querySelector(".manager").textContent=org.manager_name||"Authorized Manager";
+   document.querySelector(".role").textContent=org.manager_title||"Manager";
+   const seal=document.querySelector(".seal");seal.textContent=(org.name||"ORGANIZATION")+" • OFFICIAL SEAL";
+   document.querySelector(".foot").textContent="Official certificate issued by "+(org.name||"the organization")+" and verifiable by its registration number.";
+   const score=$("certificateScore");if(c.score!==null&&c.total!==null){score.textContent="Score: "+c.score+" / "+c.total+(c.percentage!==null?" ("+Number(c.percentage).toFixed(2)+"%)":"");score.style.display="block";}
+   const primary=/^#[0-9a-fA-F]{6}$/.test(design.primaryColor||"")?design.primaryColor:"#092c55";
+   const accent=/^#[0-9a-fA-F]{6}$/.test(design.accentColor||"")?design.accentColor:"#c99a28";
+   document.querySelector(".academy").style.color=primary;document.querySelector(".student").style.color=primary;
+   document.querySelector(".student").style.borderColor=accent;document.querySelector(".course").style.background=primary;
+   document.querySelector(".course").style.borderColor=accent;document.querySelector(".ribbon").style.background=primary;
+   document.querySelector(".ribbon").style.borderColor=accent;document.querySelector(".foot").style.background=primary;
+   if(org.stamp_url){const stamp=document.createElement("img");stamp.src=org.stamp_url;stamp.alt="Official stamp";stamp.style.cssText="display:block;max-width:125px;max-height:125px;object-fit:contain;margin:0 auto";seal.replaceChildren(stamp);}
+  }
   const verifyUrl=location.origin+"/verify.html?number="+encodeURIComponent(c.registration_no);
-  $("verifyLink").href=verifyUrl;
-  await makeCertificateQR(verifyUrl);
-  $("verifyAddress").href=verifyUrl;
-  $("verifyAddress").textContent=verifyUrl;
+  $("verifyLink").href=verifyUrl;await makeCertificateQR(verifyUrl);
+  $("verifyAddress").href=verifyUrl;$("verifyAddress").textContent=verifyUrl;
   $("loading").style.display="none";$("certificate").style.display="block";
-  document.title="Certificate - "+c.student_name+" - Sarwan Education Academy";
  }catch(e){$("loading").style.display="none";$("error").style.display="block";$("error").textContent=e.message||"سرتیفیکټ ونه موندل شو.";}
+
 }
 loadCertificate().catch(e=>{$("loading").style.display="none";$("error").style.display="block";$("error").textContent=e.message||"سرتیفیکټ ونه موندل شو.";});
 </script>
