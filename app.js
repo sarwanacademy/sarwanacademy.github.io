@@ -619,9 +619,18 @@ $("saveOrganization").onclick=async()=>{
   if(!file.type.startsWith("image/")||file.size>5*1024*1024)throw new Error(label+" باید انځور وي او تر ۵MB کم وي.");
   const ext=(file.name.split(".").pop()||"png").toLowerCase().replace(/[^a-z0-9]/g,"")||"png";
   const path=code+"/"+label+"-"+crypto.randomUUID()+"."+ext;
-  const {error}=await db.storage.from("organization-assets").upload(path,file,{upsert:false,contentType:file.type});
-  if(error)throw new Error(label+" پورته نه شو: "+error.message);
-  return db.storage.from("organization-assets").getPublicUrl(path).data.publicUrl;
+  const bucket=db.storage.from("organization-assets");
+  let uploadError=null;
+  for(let attempt=1;attempt<=2;attempt++){
+   try{
+    const {error}=await bucket.upload(path,file,{upsert:true,contentType:file.type,cacheControl:"3600"});
+    if(!error){uploadError=null;break;}
+    uploadError=error;
+   }catch(err){uploadError=err;}
+   if(attempt<2)await new Promise(resolve=>setTimeout(resolve,1000));
+  }
+  if(uploadError)throw new Error(label+" پورته نه شو. د انټرنېټ اړیکه کمزورې ده؛ مهرباني وکړئ بیا هڅه وکړئ. ("+(uploadError.message||String(uploadError))+")");
+  return bucket.getPublicUrl(path).data.publicUrl;
  };
  try{
   payload.logo_url=await uploadAsset("orgLogoFile","logo",payload.logo_url);
