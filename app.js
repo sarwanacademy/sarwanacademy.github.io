@@ -185,9 +185,9 @@ Object.assign(uiText,{"سرتیفیکټونه":"Certificates"});Object.assign(ui
 function translatePublicVerification(){
  const p=document.querySelector(".public-verify p"),h=document.getElementById("publicVerifyTitle"),a=document.querySelector('header a[href="verify.html"]'),inp=document.getElementById("publicVerifyNumber"),btn=document.querySelector("#publicVerifyForm button");
  const values={
- ps:{h:"د سرتیفیکټ آنلاین تصدیق",p:"هر څوک کولای شي د سرتیفیکټ د ثبت شمېره دلته ولیکي او د شاګرد نوم، د پلار نوم او د کورس معلومات په رسمي ډول تصدیق کړي. د اکاډمۍ حساب ته ننوتل اړین نه دي.",a:"د سرتیفیکټ تصدیق",ph:"Online Registration No. — SEA-2026-...",btn:"سرتیفیکټ تصدیق کړه"},
- en:{h:"Online Certificate Verification",p:"Anyone can enter a certificate registration number here to officially verify the student's name, father's name, and course. No academy account is required.",a:"Certificate Verification",ph:"Online Registration No. — SEA-2026-...",btn:"Verify Certificate"},
- fa:{h:"تأیید آنلاین سرتیفیکیت",p:"همه می‌توانند شماره ثبت سرتیفیکیت را اینجا وارد کرده و نام شاگرد، نام پدر و معلومات کورس را به‌گونه رسمی تأیید کنند. ورود به حساب آکادمی لازم نیست.",a:"تأیید سرتیفیکیت",ph:"شماره ثبت آنلاین — SEA-2026-...",btn:"تأیید سرتیفیکیت"}
+ ps:{h:"د سرتیفیکټ آنلاین تصدیق",p:"د Sarwan Academy د ثبت شمېره، یا د نورو ادارو د تصدیق‌لیک QR کوډ/تصدیق کوډ وکاروئ؛ نوم، د پلار نوم، کورس او صادرونکې اداره به تصدیق شي.",a:"د سرتیفیکټ تصدیق",ph:"SEA-2026-... or QR verification token",btn:"سرتیفیکټ تصدیق کړه"},
+ en:{h:"Online Certificate Verification",p:"Enter a Sarwan Academy registration number or an organization certificate QR verification token to verify the student and issuing organization.",a:"Certificate Verification",ph:"SEA-2026-... or QR verification token",btn:"Verify Certificate"},
+ fa:{h:"تأیید آنلاین سرتیفیکیت",p:"شماره ثبت Sarwan Academy یا رمز تأیید QR سرتیفیکیت مؤسسه را وارد کنید تا نام شاگرد، نام پدر، کورس و مؤسسه صادرکننده تأیید شود.",a:"تأیید سرتیفیکیت",ph:"شماره ثبت یا رمز تأیید QR",btn:"تأیید سرتیفیکیت"}
  }[lang]||null;
  if(!values)return;
  if(h)h.textContent=values.h;if(p)p.textContent=values.p;if(a)a.textContent=values.a;
