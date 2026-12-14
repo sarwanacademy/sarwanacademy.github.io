@@ -691,7 +691,7 @@ $("issueExam").onchange=async()=>{
 $("issueOrgCertificate").onclick=async()=>{
  if(role!=="admin"||!user)return say("یوازې مرکزي مدیر تصدیق‌لیک صادرولی شي.");
  const organization_id=$("issueOrganization").value,student_name=$("issueStudentName").value.trim(),course_name=$("issueCourse").value.trim();
- if(!organization_id||!$("issueStudent").value||!student_name||!course_name)return say("اداره، ټاکل شوی شاګرد، د شاګرد نوم او کورس اړین دي.");
+ if(!organization_id||!$("issueTemplate").value||!$("issueStudent").value||!student_name||!course_name)return say("اداره، ځانګړی قالب، ټاکل شوی شاګرد، د شاګرد نوم او کورس اړین دي.");
  const threshold=Number($("issueThreshold").value);if(!Number.isFinite(threshold)||threshold<0||threshold>100)return say("د نمرو شرط له ۰ تر ۱۰۰ سلنې پورې وټاکئ.");
  const validityText=$("issueValidity").value.trim();let validity_months=null;
  if(validityText){validity_months=Number(validityText);if(!Number.isInteger(validity_months)||validity_months<1||validity_months>1200)return say("د اعتبار موده له ۱ تر ۱۲۰۰ میاشتو پورې ولیکئ.");}
