@@ -659,6 +659,7 @@ $("issueOrganization").onchange=()=>{
 $("issueStudent").onchange=async()=>{
  const st=studentsCache.find(x=>x.id===$("issueStudent").value);if(!st)return;
  $("issueStudentName").value=st.full_name||"";$("issueFatherName").value=st.father_name||"";
+ $("issueScore").value="";$("issueTotal").value="";
  const examId=$("issueExam").value;
  if(examId){
   const {data}=await db.from("attempts").select("id,score,total").eq("student_id",st.id).eq("exam_id",examId).order("created_at",{ascending:false}).limit(1).maybeSingle();
@@ -666,6 +667,7 @@ $("issueStudent").onchange=async()=>{
  }
 };
 $("issueExam").onchange=async()=>{
+ $("issueScore").value="";$("issueTotal").value="";
  const st=$("issueStudent").value;if(st)$("issueStudent").dispatchEvent(new Event("change"));
  const ex=exams.find(e=>e.id===$("issueExam").value);if(ex&&!$("issueCourse").value)$("issueCourse").value=ex.subject||ex.title||"";
 };
