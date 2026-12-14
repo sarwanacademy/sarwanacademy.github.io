@@ -28,7 +28,7 @@ a{color:#1d4ed8}footer{text-align:center;color:#64748b;padding:22px;font-size:13
 <main><section class="panel">
 <h2>د سرتیفیکټ اعتبار معلومول</h2>
 <p class="muted">د سرتیفیکټ د Online Registration Number شمېره ولیکئ، ترڅو معلومه شي چې دا سرتیفیکټ زموږ له اکاډمۍ څخه صادر شوی که نه.</p>
-<form id="form"><label for="number">Online Registration No.</label><input id="number" name="number" placeholder="SEA-2026-XXXXXXXXXXXXXX" autocomplete="off" required maxlength="40"><button id="submit" type="submit">سرتیفیکټ تصدیق کړه</button></form>
+<form id="form"><label for="number">Registration Number / QR Verification Token</label><input id="number" name="number" placeholder="SEA-2026-... or QR token" autocomplete="off" required maxlength="60"><button id="submit" type="submit">سرتیفیکټ تصدیق کړه</button></form>
 <div id="status" role="status" aria-live="polite"></div>
 <div id="result">
 <div class="verified" id="statusBadge">✓ سرتیفیکټ معتبر دی — VERIFIED</div>
@@ -36,6 +36,7 @@ a{color:#1d4ed8}footer{text-align:center;color:#64748b;padding:22px;font-size:13
 <div class="field"><span>د شاګرد نوم</span><strong id="r-name"></strong></div>
 <div class="field"><span>د پلار نوم</span><strong id="r-father"></strong></div>
 <div class="field"><span>کورس / مضمون</span><strong id="r-course"></strong></div>
+<div class="field"><span>صادرونکې اداره</span><strong id="r-org"></strong></div>
 <div class="field"><span>د صادرېدو نېټه</span><strong id="r-date"></strong></div>
 <div class="field"><span>د اعتبار ختمېدو نېټه</span><strong id="r-expiry">دایمي / نه ختمېږي</strong></div>
 <p class="muted" style="text-align:center">دا معلومات د صادرونکې ادارې له رسمي ثبت څخه ترلاسه شول.</p>
@@ -47,7 +48,7 @@ a{color:#1d4ed8}footer{text-align:center;color:#64748b;padding:22px;font-size:13
 const $=id=>document.getElementById(id);
 function showStatus(message,ok){$("status").textContent=message;$("status").className=ok?"good":"bad";$("status").style.display="block";}
 function hideResult(){$("result").style.display="none";$("qr").innerHTML="";}
-async function verify(number){
+async function verify(value,tokenMode=false){
   const cfg=window.SARWAN_CONFIG||{};
   if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY){showStatus("د تصدیق خدمت تنظیمات ونه موندل شوې.",false);return;}
   $("submit").disabled=true;$("submit").textContent="مهرباني وکړئ، انتظار...";
@@ -55,14 +56,14 @@ async function verify(number){
   try{
     const response=await fetch(cfg.SUPABASE_URL+"/functions/v1/verify-certificate",{
       method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.SUPABASE_ANON_KEY},
-      body:JSON.stringify({registration_no:number})
+      body:JSON.stringify(tokenMode?{public_token:value}:{registration_no:value})
     });
     const data=await response.json();
     if(!response.ok||!data.found){showStatus(data.message||data.error||"دا سرتیفیکټ په رسمي ثبت کې ونه موندل شو.",false);return;}
     const c=data.certificate;
     $("r-number").textContent=c.registration_no;$("r-name").textContent=c.student_name;
-    $("r-father").textContent=c.father_name||"نه دی ثبت شوی";$("r-course").textContent=c.course_name;$("r-org").textContent=c.organization_name||"Sarwan Education Academy";
-    
+    $("r-father").textContent=c.father_name||"نه دی ثبت شوی";$("r-course").textContent=c.course_name;
+    $("r-org").textContent=c.organization_name||"Sarwan Education Academy";
     $("r-date").textContent=new Date(c.issued_at).toLocaleDateString("ps-AF");
     $("r-expiry").textContent=c.expires_at?new Date(c.expires_at+"T00:00:00").toLocaleDateString("ps-AF"):"دایمي / نه ختمېږي";
     const badge=$("statusBadge");
@@ -70,14 +71,18 @@ async function verify(number){
     else if(c.status==="revoked"){badge.textContent="✕ سرتیفیکټ لغوه شوی — REVOKED";badge.style.color="#9f1239";}
     else{badge.textContent="✓ سرتیفیکټ معتبر دی — VERIFIED";badge.style.color="#15803d";}
     $("result").style.display="block";
-    const url=location.origin+location.pathname+"?number="+encodeURIComponent(c.registration_no);
+    const query=tokenMode?"token="+encodeURIComponent(value):"number="+encodeURIComponent(c.registration_no);
+    const url=location.origin+location.pathname+"?"+query;
     if(window.QRCode)QRCode.toCanvas(url,{width:180,margin:1},(err,canvas)=>{if(!err)$("qr").append(canvas)});
     showStatus(c.status==="valid"?"تصدیق بریالی شو؛ دا سرتیفیکټ اوس معتبر دی.":c.status==="expired"?"دا سرتیفیکټ زموږ په ثبت کې شته، خو د اعتبار موده یې ختمه شوې ده.":"دا سرتیفیکټ زموږ په ثبت کې شته، خو لغوه شوی دی.",c.status==="valid");
   }catch(e){showStatus("له سرور سره اړیکه ټینګه نه شوه. لږ وروسته بیا هڅه وکړئ.",false);}
   finally{$("submit").disabled=false;$("submit").textContent="سرتیفیکټ تصدیق کړه";}
 }
-$("form").addEventListener("submit",e=>{e.preventDefault();const n=$("number").value.trim().toUpperCase();if(!n){showStatus("د ثبت شمېره ولیکئ.",false);return;}verify(n)});
-const params=new URLSearchParams(location.search);const initial=params.get("number");
-if(initial){$("number").value=initial;verify(initial.toUpperCase());}
+$("form").addEventListener("submit",e=>{e.preventDefault();const value=$("number").value.trim();const isToken=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);if(!value){showStatus("د ثبت شمېره یا QR کوډ ولیکئ.",false);return;}verify(value,isToken)});
+const params=new URLSearchParams(location.search);
+const initialToken=params.get("token");
+const initialNumber=params.get("number");
+if(initialToken){$("number").value=initialToken;verify(initialToken,true);}
+else if(initialNumber){$("number").value=initialNumber;verify(initialNumber.toUpperCase(),false);}
 </script>
 </body></html>
