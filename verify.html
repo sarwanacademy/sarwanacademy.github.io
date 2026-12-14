@@ -38,7 +38,7 @@ a{color:#1d4ed8}footer{text-align:center;color:#64748b;padding:22px;font-size:13
 <div class="field"><span>کورس / مضمون</span><strong id="r-course"></strong></div>
 <div class="field"><span>د صادرېدو نېټه</span><strong id="r-date"></strong></div>
 <div class="field"><span>د اعتبار ختمېدو نېټه</span><strong id="r-expiry">دایمي / نه ختمېږي</strong></div>
-<p class="muted" style="text-align:center">دا معلومات د Sarwan Education Academy له رسمي ثبت څخه ترلاسه شول.</p>
+<p class="muted" style="text-align:center">دا معلومات د صادرونکې ادارې له رسمي ثبت څخه ترلاسه شول.</p>
 <div id="qr"></div><p class="muted" style="text-align:center">د دې تصدیق پاڼې QR Code</p>
 </div>
 </section></main>
@@ -61,7 +61,7 @@ async function verify(number){
     if(!response.ok||!data.found){showStatus(data.message||data.error||"دا سرتیفیکټ په رسمي ثبت کې ونه موندل شو.",false);return;}
     const c=data.certificate;
     $("r-number").textContent=c.registration_no;$("r-name").textContent=c.student_name;
-    $("r-father").textContent=c.father_name||"نه دی ثبت شوی";$("r-course").textContent=c.course_name;
+    $("r-father").textContent=c.father_name||"نه دی ثبت شوی";$("r-course").textContent=c.course_name;$("r-org").textContent=c.organization_name||"Sarwan Education Academy";
     
     $("r-date").textContent=new Date(c.issued_at).toLocaleDateString("ps-AF");
     $("r-expiry").textContent=c.expires_at?new Date(c.expires_at+"T00:00:00").toLocaleDateString("ps-AF"):"دایمي / نه ختمېږي";
