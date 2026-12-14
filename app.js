@@ -576,16 +576,27 @@ async function loadOrganizations(){
  }
  if(certList){
   certList.innerHTML="";
-  if(!certRes.data?.length)certList.textContent="تر اوسه د نورو ادارو لپاره تصدیق‌لیک نه دی صادر شوی.";
-  (certRes.data||[]).forEach(c=>{
+  const filter=document.createElement("select");filter.style.cssText="padding:10px;border:1px solid #cbd5e1;border-radius:9px;margin-bottom:12px";
+  [["active","فعال تصدیق‌لیکونه"],["expired","ختم شوي"],["revoked","لغوه شوي"],["all","ټول"]].forEach(([v,label])=>{const op=document.createElement("option");op.value=v;op.textContent=label;filter.append(op)});
+  const renderOrgCertificates=()=>{
+   const today=new Date().toISOString().slice(0,10);
+   const rows=(certRes.data||[]).filter(c=>filter.value==="all"||(filter.value==="revoked"?c.revoked:filter.value==="expired"?!c.revoked&&c.expires_at&&c.expires_at<today:!c.revoked&&(!c.expires_at||c.expires_at>=today)));
+   const prior=certList.querySelector(".org-cert-rows");if(prior)prior.remove();
+   const rowsBox=document.createElement("div");rowsBox.className="org-cert-rows";
+   if(!rows.length)rowsBox.textContent="په دې برخه کې تصدیق‌لیک نشته.";
+   rows.forEach(c=>{
    const card=document.createElement("article");card.className="item";
    const heading=document.createElement("b");heading.textContent=c.student_name+" — "+(c.organization_snapshot?.name||"اداره");card.append(heading);
    const detail=document.createElement("div");detail.className="muted";detail.textContent=c.registration_no+" | "+c.course_name+" | "+(c.percentage==null?"لاسي تایید":Number(c.percentage).toFixed(2)+"%")+" | "+(c.expires_at||"دایمي");card.append(detail);
    const status=document.createElement("b");const expired=!!c.expires_at&&c.expires_at<new Date().toISOString().slice(0,10);status.textContent=c.revoked?"لغوه شوی":expired?"اعتبار ختم شوی":"معتبر";status.style.color=c.revoked||expired?"#be123c":"#059669";card.append(status);
+   const print=document.createElement("a");print.href="certificate.html?number="+encodeURIComponent(c.registration_no);print.target="_blank";print.rel="noopener";print.textContent="چاپ / PDF";print.style.cssText="display:inline-block;margin:8px;padding:9px 12px;background:#1d4ed8;color:white;border-radius:8px;text-decoration:none";card.append(print);
    const verify=document.createElement("a");verify.href="verify.html?number="+encodeURIComponent(c.registration_no);verify.target="_blank";verify.rel="noopener";verify.textContent="عامه QR تصدیق";verify.style.cssText="display:inline-block;margin:8px;padding:9px 12px;background:#0f766e;color:white;border-radius:8px;text-decoration:none";card.append(verify);
    if(!c.revoked){const revoke=document.createElement("button");revoke.className="red";revoke.textContent="تصدیق‌لیک لغوه کول";revoke.onclick=async()=>{const reason=prompt("د لغوه کولو دلیل ولیکئ:");if(reason===null)return;if(!reason.trim())return say("د لغوه کولو دلیل اړین دی.");const {error}=await db.from("organization_certificates").update({revoked:true,revoked_at:new Date().toISOString(),revoked_reason:reason.trim()}).eq("id",c.id);if(error)return say("تصدیق‌لیک لغوه نه شو: "+error.message);const {error:aerr}=await db.from("organization_certificate_approvals").insert({certificate_id:c.id,action:"revoked",actor_id:user.id,reason:reason.trim()});if(aerr)return say("سرتیفیکټ لغوه شو، خو د تاریخچې ثبت ناکام شو: "+aerr.message);say("تصدیق‌لیک لغوه شو.");await loadOrganizations();};card.append(revoke);}
-   certList.append(card);
-  });
+   rowsBox.append(card);
+   });
+   certList.append(rowsBox);
+  };
+  filter.onchange=renderOrgCertificates;certList.append(filter);renderOrgCertificates();
  }
 }
 $("saveOrganization").onclick=async()=>{
