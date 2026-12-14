@@ -549,7 +549,7 @@ async function loadOrganizations(){
  const [orgRes,templateRes,certRes]=await Promise.all([
   db.from("organizations").select("*").order("created_at",{ascending:false}),
   db.from("organization_certificate_templates").select("*").order("created_at",{ascending:false}),
-  db.from("organization_certificates").select("id,registration_no,student_name,father_name,course_name,percentage,issued_at,expires_at,revoked,organization_id,organization_snapshot").order("issued_at",{ascending:false}).limit(100)
+  db.from("organization_certificates").select("id,public_token,registration_no,student_name,father_name,course_name,percentage,issued_at,expires_at,revoked,organization_id,organization_snapshot").order("issued_at",{ascending:false}).limit(100)
  ]);
  if(orgRes.error){if(list)list.textContent="د ادارو لېست ونه لوستل شو: "+orgRes.error.message;return;}
  if(templateRes.error){if(list)list.textContent="د قالبونو لېست ونه لوستل شو: "+templateRes.error.message;return;}
