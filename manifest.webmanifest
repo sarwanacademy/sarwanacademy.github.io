@@ -14,7 +14,7 @@
   "categories": ["education"],
   "icons": [
     {
-      "src": "./icons/sarwan-icon.svg",
+      "src": "./icons/sarwan-app-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
