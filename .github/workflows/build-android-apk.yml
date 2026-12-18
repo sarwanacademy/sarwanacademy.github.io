@@ -7,6 +7,8 @@ on:
       - "package.json"
       - "capacitor.config.json"
       - "www/**"
+      - "icons/**"
+      - "manifest.webmanifest"
       - ".github/workflows/build-android-apk.yml"
 
 permissions:
@@ -30,11 +32,27 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Install ImageMagick
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
       - name: Install dependencies
         run: npm install
 
       - name: Generate Android project
         run: npx cap add android
+
+      - name: Apply Sarwan Academy launcher icon
+        run: |
+          set -e
+          for item in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            density="${item%%:*}"
+            size="${item##*:}"
+            mkdir -p "android/app/src/main/res/mipmap-${density}"
+            convert -background none icons/sarwan-app-icon.svg -resize "${size}x${size}" "android/app/src/main/res/mipmap-${density}/ic_launcher.png"
+            cp "android/app/src/main/res/mipmap-${density}/ic_launcher.png" "android/app/src/main/res/mipmap-${density}/ic_launcher_round.png"
+          done
 
       - name: Sync web app
         run: npx cap sync android
